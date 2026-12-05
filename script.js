@@ -1,422 +1,415 @@
 (function(){
     "use strict";
 
-    // DOM Elements
+    /*
+     * Infected! is organized in four parts:
+     *
+     *   1. Settings  - the numbers the simulation runs on
+     *   2. Model     - the population as plain objects: no HTML in here
+     *   3. View      - draws the model with radio buttons, updates the side panel
+     *   4. Simulation - the async loop that moves time forward
+     *
+     * followed by the panels, controls and settings sliders.
+     */
+
+    /***------- 1. Settings ------***/
+
+    // Speed slider positions 0-5 map to a delay in milliseconds per step
+    const SPEEDS = [1000, 500, 300, 200, 100, 50];
+
+    const settings = {
+        lowStart: 1,          // % of the population infected at the start, at least...
+        highStart: 10,        // ...and at most
+        transmission: 10,     // % chance of infecting each healthy neighbour
+        survival: 10,         // % chance each interval that a sick person recovers
+        death: 98,            // a roll of this or more (0-99) dies, so 98 = 2%
+        illnessDuration: 3,   // intervals sick (counting the first) before recovery or death can happen
+        speed: 100            // milliseconds per step
+    };
+
+    /***------- 2. Model ------***/
+
+    // Each person: { id: 'r3p7', row: 2, col: 6, state: 'healthy' | 'sick' | 'dead', intervalsSick: 0 }
+    // row and col count from 0; the id counts from 1 (row 3, person 7), as the ticker shows it.
+    const people = [];
+    const grid = [];            // grid[row][col] -> person
+    const byId = new Map();     // 'r3p7' -> person
+
+    const DIRECTIONS = {
+        above: [-1, 0],
+        below: [1, 0],
+        left: [0, -1],
+        right: [0, 1]
+    };
+
+    function createPerson(row, col){
+        const person = { id: `r${row + 1}p${col + 1}`, row: row, col: col, state: 'healthy', intervalsSick: 0 };
+        people.push(person);
+        byId.set(person.id, person);
+        grid[row] = grid[row] || [];
+        grid[row][col] = person;
+        return person;
+    }
+
+    // The person next to someone in a direction ('above', 'below', 'left', 'right'), or null at the edge
+    function neighborOf(person, direction){
+        const [rowOffset, colOffset] = DIRECTIONS[direction];
+        const row = grid[person.row + rowOffset];
+        return (row && row[person.col + colOffset]) || null;
+    }
+
+    function hasHealthyNeighbor(person){
+        return Object.keys(DIRECTIONS).some(function(direction){
+            const neighbor = neighborOf(person, direction);
+            return neighbor !== null && neighbor.state === 'healthy';
+        });
+    }
+
+    function count(state){
+        return people.filter(function(person){ return person.state === state; }).length;
+    }
+
+    // Random whole number from min to max, both included
+    function getRandomInt(min, max){
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    // A roll from 0 to 99: "roll() < n" happens n% of the time
+    function roll(){
+        return Math.floor(Math.random() * 100);
+    }
+
+    // State changes: each one updates the model, then asks the view to show it
+
+    function infect(person){
+        if(person.state !== 'healthy'){ return; }
+        person.state = 'sick';
+        person.intervalsSick = 1;
+        log(`${person.id} became infected!`);
+        flash(person, 'infected', settings.speed * 10);
+        renderStats();
+    }
+
+    function heal(person){
+        if(person.state !== 'sick'){ return; }
+        person.state = 'healthy';
+        person.intervalsSick = 0;
+        log(`${person.id} survived!`, 'survived');
+        flash(person, 'healed', settings.speed * 5);
+        renderStats();
+    }
+
+    function kill(person){
+        if(person.state !== 'sick'){ return; }
+        person.state = 'dead';
+        person.intervalsSick = 0;
+        log(`${person.id} died!`, 'died');
+        flash(person, 'death', settings.speed * 5);
+        renderStats();
+    }
+
+    /***------- 3. View ------***/
+
     const overlay = document.querySelector('#overlay');
-    const navBtn = document.querySelector('#nav-toggle');
-    const navArrow = document.querySelector('#nav-toggle img');
-    const panelInfo = document.querySelector('#sidepanel .info');
-    const narrowScreen = window.matchMedia('(max-width: 767px)');
-    const panel = document.querySelector('#sidepanel');
-    const heading = document.querySelector('#sidepanel h1');
-    const messageContainer = document.querySelector('#messages');
-    const popCounter = document.querySelector('#population');
-    const infoPanels = document.querySelectorAll('.infopanel');
-    const panelbtns = document.querySelectorAll('.panelbtn');
-    const restartBtns = document.querySelectorAll('.restart');
-    const continueBtns = document.querySelectorAll('.continue');
-    const infoPanelBtn = document.querySelector('#info-btn');
-    const settingsBtn = document.querySelector('#cog');
     const formEl = document.querySelector('#theform');
+    const messageContainer = document.querySelector('#messages');
     const tickerDiv = document.querySelector('#ticker div');
-    const infectionLowEnd = document.querySelector('#infection-low-end');
-    const infectionHighEnd = document.querySelector('#infection-high-end');
-    const transmission = document.querySelector('#transmission');
-    const survive = document.querySelector('#survive');
-    const die = document.querySelector('#die');
-    const duration = document.querySelector('#duration');
-    const simSpeed = document.querySelector('#speed');
-    const settings = document.querySelector('#settings');
-    const updateSettings = document.querySelector('#update-settings');
-    // these use let because the variables have to be able to be reassigned on the change setting form
-    let newTransmission = document.querySelector('#new-transmission');
-    let newSurvive = document.querySelector('#new-survive');
-    let newDie = document.querySelector('#new-die');
-    let newDuration = document.querySelector('#new-duration');
-    let newSimSpeed = document.querySelector('#new-speed');
+    const TICKER_LENGTH = 50;
 
-    // Calculations
-    const stageHeight = document.querySelector('#world').offsetHeight-20;
-    const stagewWidth = formEl.offsetWidth;
-    const radioBtnContainer= document.querySelector('.rb');
-    const radioBtnWidth = radioBtnContainer.offsetWidth;
-    const radioBtnHeight = radioBtnContainer.offsetHeight;
-    const columns = Math.floor(stagewWidth/radioBtnWidth);
-    const rows = Math.floor(stageHeight/radioBtnHeight);
-    
+    // The grid is as big as the screen allows: measure the sample radio button in the HTML
+    const sampleCell = formEl.querySelector('.rb');
+    const columns = Math.floor(formEl.offsetWidth / sampleCell.offsetWidth);
+    const rows = Math.floor((document.querySelector('#world').offsetHeight - 20) / sampleCell.offsetHeight);
 
-    //console.log(`${stageHeight} ${radioBtnHeight} ${rows}`);
+    // What the view keeps for each person: their radio button, its <span>, and the current highlight
+    const cells = new Map();    // person.id -> { input, span, highlight, flashId }
 
-    // Data containers and variables
-    const sick = {};
-    let speed = 100;
-    let counter = 0;
-    let levelTotal = 0;
-    let timeInterval = 1;
-    let panelNum = 1;
-    let rowPos = 0;
-    let rowCounter = 1;
-    let population = [];
-    let healthy = [];
-    let infected = [];
-    let intInfected =[];
-    let died = [];
-    let numInfected = 0;
-    let totalPopulation = 0;
-    let deaths = 0;
-    let healOrDie = '';
+    function createCell(person){
+        const span = document.createElement('span');
+        span.className = 'rb';
+        const input = document.createElement('input');
+        input.type = 'radio';
+        input.id = person.id;
+        // only the first person is in the tab order; arrow keys move around the grid
+        input.tabIndex = (person.row === 0 && person.col === 0) ? 0 : -1;
+        input.setAttribute('aria-label', `Row ${person.row + 1}, person ${person.col + 1}`);
+        span.appendChild(input);
+        cells.set(person.id, { input: input, span: span, highlight: '', flashId: 0 });
+        return span;
+    }
+
+    // Draw one person: checked = sick (or dead), disabled = dead, the highlight colours the square
+    function render(person){
+        const cell = cells.get(person.id);
+        cell.input.checked = person.state !== 'healthy';
+        cell.input.disabled = person.state === 'dead';
+        const highlight = cell.highlight || (person.state === 'dead' ? 'dead' : '');
+        cell.span.className = highlight ? `rb ${highlight}` : 'rb';
+    }
+
+    function setHighlight(person, highlight){
+        cells.get(person.id).highlight = highlight;
+        render(person);
+    }
+
+    // Show a highlight for a while. A newer flash on the same person replaces it.
+    function flash(person, highlight, ms){
+        const cell = cells.get(person.id);
+        const flashId = ++cell.flashId;
+        setHighlight(person, highlight);
+        setTimeout(function(){
+            if(cell.flashId === flashId){
+                setHighlight(person, '');
+            }
+        }, ms);
+    }
+
+    function renderStats(){
+        document.querySelector('#population').textContent = people.length - count('dead');
+        document.querySelector('#infected').textContent = count('sick');
+        document.querySelector('#dead').textContent = count('dead');
+    }
+
+    // The ticker along the bottom keeps the latest messages only
+    function log(text, kind){
+        const span = document.createElement('span');
+        span.textContent = text;
+        if(kind){ span.className = kind; }
+        tickerDiv.appendChild(span);
+        while(tickerDiv.children.length > TICKER_LENGTH){
+            tickerDiv.firstElementChild.remove();
+        }
+    }
+
+    function showMessage(html){
+        messageContainer.innerHTML = html;
+    }
+
+    function showIntervalMessage(intervalNumber){
+        showMessage(`<p class="blink">Time Interval #${intervalNumber}</p>
+            <div id="percentage-container"><div id="percentage-bar"></div></div>`);
+    }
+
+    function showProgress(fraction){
+        const bar = document.querySelector('#percentage-bar');
+        if(bar){ bar.style.width = (fraction * 100) + '%'; }
+    }
+
+    /***------- 4. Simulation ------***/
+
+    let intervalNumber = 0;
+    let loopRunning = false;
     let shownAllSick = false;
-    let lowMarker = 1;
-    let highMarker = 10;
-    let transmissionMarker = 10;
-    let survivalMarker = 10;
-    let deathMarker = 98;
-    let illnessDuration = 3;
 
-    // remove the radio button already in the HTML 
-    formEl.innerHTML='';
-    // create blinking population heading
-    messageContainer.innerHTML = `<span class="blink">Creating Population...</span>`;
-    // put an overlay on top of the stage as the radio buttons are created so they can not be clicked
-    overlay.className = "showing transparent";
-
-    // This starts everything off...
-    runProgram();
-    // Starts the recursion
-    function runProgram(){
-        setTimeout(createRadioBtnRow, 100);
+    function sleep(ms){
+        return new Promise(function(resolve){ setTimeout(resolve, ms); });
     }
-    // Creates each row of buttons until the screen is full
-    function createRadioBtnRow(){
-        if(rowCounter <= rows){
-            let radioId = '';
-            let rowOfBtns = '';
-            for( let i=0; i<columns; i++){
-                rowPos++;
-                radioId = `r${rowCounter}p${rowPos}`;
-                totalPopulation++;
-                population.push(radioId);
-                // only the first person is in the tab order; arrow keys move around the grid
-                const tabStop = (rowCounter === 1 && rowPos === 1) ? '0' : '-1';
-                rowOfBtns += `<span class="rb"><input type="radio" id="${radioId}" tabindex="${tabStop}" aria-label="Row ${rowCounter}, person ${rowPos}"></span>`;
-            }  
-            formEl.innerHTML += rowOfBtns;
-            popCounter.innerHTML = totalPopulation;
-            rowPos = 0;
-            rowCounter++;
-            runProgram();
-        }
-        else{
-            // adds the handler to all the radio buttons so they function properly
-            addRadioBtnClickHandler();
-            // hide the overlay that keeps the user from accidentally clicking buttons before they are ready
-            overlay.className = "hidden opaque";
-            // Starts the initial infection
-            //initialInfection();
-            setTimeout(function(){
-                showPanel('#infopanel1');
-            }, speed);
-            
+
+    // Pause and Step. The loop waits at checkpoint() before each person while paused;
+    // Step lets one person through, Play lets everyone through.
+    let paused = false;
+    let releaseCheckpoint = null;
+
+    function checkpoint(){
+        if(!paused){ return Promise.resolve(); }
+        return new Promise(function(resolve){ releaseCheckpoint = resolve; });
+    }
+
+    function letOneThrough(){
+        if(releaseCheckpoint){
+            const release = releaseCheckpoint;
+            releaseCheckpoint = null;
+            release();
         }
     }
 
-    // Starts the initial infecton
-    function initialInfection(){
-        const highEnd = Math.round((population.length*highMarker)/100);
-        const lowEnd = Math.round((population.length*lowMarker)/100);
-        numInfected = Math.max(1, getRandomInt(lowEnd, highEnd));
-        let percentage = (numInfected/population.length)*100;
-        // holds the random percentage of infected population
-        percentage = percentage.toFixed(2);
-        // copy the population array into the healthy array
-        healthy = [...population];
-        messageContainer.innerHTML = `<p class="blink">Oh Noos!</p><p>${percentage}% of the population became infected!</p>`;
-        setTimeout(function(){
-            // Randomly pulls from the healthy array and adds them to the infected array
-            for(let i=0; i<numInfected; i++){
-                let item = Math.floor(Math.random()*healthy.length);
-                document.querySelector(`#${healthy[item]}`).setAttribute('checked', 'checked');
-                infected.push(healthy[item]);
-                sick[healthy[item]] = 1;
-                healthy.splice(item, 1);
+    // Build the grid a row at a time (the "Creating Population..." animation)
+    async function createPopulation(){
+        formEl.innerHTML = '';
+        showMessage('<span class="blink">Creating Population...</span>');
+        // keep the grid from being clicked until it's ready
+        overlay.className = "showing transparent";
+        for(let row = 0; row < rows; row++){
+            await sleep(100);
+            const fragment = document.createDocumentFragment();
+            for(let col = 0; col < columns; col++){
+                fragment.appendChild(createCell(createPerson(row, col)));
             }
-            document.querySelector('#infected').innerHTML = numInfected;
-            // shows the percentage of infected population
-            if(panelNum === 2){
-                panelNum = 3;
-                document.querySelector('#percentage').innerHTML = percentage;
-                showPanel('#infopanel2');
-            } else {
-                // Starts the first interval which starts the infection
-                //setTimeout(startInterval, (2000));
-            }
-            
-        }, (2000));
-    }
-
-    function startInterval(){
-        messageContainer.innerHTML = `<p class="blink">Time Interval #${timeInterval}</p>`;
-        messageContainer.innerHTML +='<div id="percentage-container"><div id="percentage-bar"></div></div>';
-        intInfected = [...infected];
-        levelTotal = intInfected.length;
-        setTimeout(function(){
-            transmitInfection();
-        }, 3000);
-    }
-
-    function transmitInfection(){
-        // skip anyone who recovered (by a click) since this interval started
-        while(intInfected[counter] && infected.indexOf(intInfected[counter]) === -1){
-            counter++;
+            formEl.appendChild(fragment);
+            renderStats();
         }
-        if(intInfected[counter]){
-            const item = intInfected[counter];
-            const parentSpan = document.querySelector(`#${item}`).parentNode;
-            parentSpan.classList.add('current');
-            const hasHealthyNeighbors = checkForHealthyNeighbors(item);
-            if(hasHealthyNeighbors){
-                setTimeout(function(){
-                    surroundingItem('above', item);
-                    setTimeout(function(){
-                        surroundingItem('below', item);
-                        setTimeout(function(){
-                            surroundingItem('left', item);
-                            setTimeout(function(){
-                                surroundingItem('right', item);
-                                setTimeout(function(){
-                                    processThisItem(parentSpan, item);  
-                                }, speed);
-                            }, speed);
-                        }, speed);
-                    }, speed);
-                }, speed);
-            }
-            else {
-                setTimeout(function(){
-                    processThisItem(parentSpan, item);
-                }, speed);
-            } 
+        overlay.className = "hidden opaque";
+        await sleep(settings.speed);
+        showPanel('#infopanel1');
+    }
+
+    // Infect a random share of the population, between the low and high settings
+    async function initialInfection(){
+        const lowEnd = Math.round(people.length * settings.lowStart / 100);
+        const highEnd = Math.round(people.length * settings.highStart / 100);
+        const howMany = Math.max(1, getRandomInt(lowEnd, highEnd));
+        const percentage = (howMany / people.length * 100).toFixed(2);
+        showMessage(`<p class="blink">Oh Noos!</p><p>${percentage}% of the population became infected!</p>`);
+        await sleep(2000);
+        const healthy = people.slice();
+        for(let i = 0; i < howMany; i++){
+            const person = healthy.splice(Math.floor(Math.random() * healthy.length), 1)[0];
+            person.state = 'sick';
+            person.intervalsSick = 1;
+            render(person);
         }
-        else {
-            //empty out this array...
-            intInfected = [];
-            document.getElementById('percentage-bar').style.width = '100%';
-            timeInterval++;
-            counter = 0;
-            
-            //Add check for ending condition here...
-            // everyone dead is checked first: then no one is infected either
-            if(deaths >= population.length){
-                showPanel('#infopanel4');
-            }
-            else if(numInfected <= 0){
-                const data = document.querySelector("#data");
-                data.innerHTML = `${deaths} or ${((deaths/population.length)*100).toFixed(3)}% of the population died`;
-                showPanel('#infopanel3');
-            }
-            // everyone still alive is sick (shown once; "Continue Simulation" carries on)
-            else if(!shownAllSick && numInfected >= totalPopulation) {
-                shownAllSick = true;
-                showPanel('#infopanel5');
-            }
-            else {
-                setTimeout(startInterval, 1000);
-            }
-        }
+        renderStats();
+        document.querySelector('#percentage').textContent = percentage;
+        showPanel('#infopanel2');
     }
 
-    function processThisItem(parentElement, item){
-        parentElement.classList.remove('current');
-        let percentDone = (counter/levelTotal)*100;
-        updatePercentageBar(percentDone);
-        // a fresh roll for each sick member: die, heal, or (in between) stay sick
-        // chance is 0-99: ">= deathMarker" is (100 - deathMarker)%, "< survivalMarker" is survivalMarker%
-        const chance = Math.floor(Math.random()*100);
-        if( chance >= deathMarker ){ healOrDie = 'die'; }
-        else if ( chance < survivalMarker ){ healOrDie = 'heal'; }
-        else { healOrDie = 'stay sick'; }
-        if(sick[item] >= illnessDuration){
-            if(healOrDie == 'die'){
-                killMember(item);
-            } else if (healOrDie == 'heal'){
-                survivedMember(item);
-            }
-        }
-        if(infected.indexOf(item) !== -1){
-            sick[item] = sick[item]+1;
-        }
-        counter++;
-        // recursion for the next sick member
-        transmitInfection();
-    }
-
-    function updatePercentageBar(amountDone){
-        const bar = document.getElementById('percentage-bar');
-        bar.style.width = amountDone + '%';
-    }
-
-    // Returns the radio button next to an item ('above', 'below', 'left' or 'right'), or null at the edge
-    function neighborOf(item, position){
-        const itemRow = parseInt(item.substring( item.indexOf('r')+1, item.indexOf('p') ) );
-        const itemPosition = parseInt(item.substr(item.indexOf('p')+1));
-        const offsets = {
-            above: [-1, 0],
-            below: [1, 0],
-            left: [0, -1],
-            right: [0, 1]
-        };
-        const [rowOffset, positionOffset] = offsets[position];
-        return document.querySelector(`#r${itemRow + rowOffset}p${itemPosition + positionOffset}`);
-    }
-
-    // Healthy means not infected and not dead
-    function isHealthy(member){
-        return infected.indexOf(member.id) === -1 && !member.disabled;
-    }
-
-    function checkForHealthyNeighbors(item){
-        return ['above', 'below', 'left', 'right'].some(function(position){
-            const neighbor = neighborOf(item, position);
-            return neighbor !== null && isHealthy(neighbor);
-        });
-    }
-
-    // This function checks each surrounding item
-    function surroundingItem(position, item){
-        const target = neighborOf(item, position);
-        if(target){
-            const parentSpan = target.parentNode;
-            if(isHealthy(target)){
-                parentSpan.className = 'rb checking';
-
-                // chance is 0-99, so "< transmissionMarker" gives exactly transmissionMarker%
-                const chance = Math.floor(Math.random()*100);
-                if(chance < transmissionMarker){
-                    infectMember(parentSpan, target);
+    // Runs intervals until something ends the simulation (or asks the user what to do)
+    async function runSimulation(){
+        if(loopRunning){ return; }
+        loopRunning = true;
+        setRunControls(true);
+        while(true){
+            await runInterval();
+            const ending = checkForEnding();
+            if(ending){
+                loopRunning = false;
+                setRunControls(false);
+                if(ending === '#infopanel3'){
+                    const deaths = count('dead');
+                    document.querySelector('#data').textContent =
+                        `${deaths} or ${(deaths / people.length * 100).toFixed(3)}% of the population died`;
                 }
-                else {
-                    setTimeout(function(){
-                        if(!target.hasAttribute('disabled')){
-                            parentSpan.className = 'rb';
-                        }
-                    }, (speed * 5));
-                }
+                showPanel(ending);
+                return;
+            }
+            await sleep(1000);
+        }
+    }
+
+    // One interval: everyone sick at the start may infect their neighbours, then recovers,
+    // dies or stays sick. People infected during the interval start next time.
+    async function runInterval(){
+        intervalNumber++;
+        showIntervalMessage(intervalNumber);
+        await sleep(3000);
+        const sickAtStart = people.filter(function(person){ return person.state === 'sick'; });
+        for(let i = 0; i < sickAtStart.length; i++){
+            await checkpoint();
+            const person = sickAtStart[i];
+            // skip anyone who recovered (by a click) or died since the interval started
+            if(person.state === 'sick'){
+                await takeTurn(person);
+            }
+            showProgress((i + 1) / sickAtStart.length);
+        }
+        showProgress(1);
+    }
+
+    async function takeTurn(person){
+        setHighlight(person, 'current');
+        if(hasHealthyNeighbor(person)){
+            for(const direction of Object.keys(DIRECTIONS)){
+                await sleep(settings.speed);
+                maybeInfect(neighborOf(person, direction));
             }
         }
+        await sleep(settings.speed);
+        setHighlight(person, '');
+        decideOutcome(person);
     }
 
-    function killMember(item){
-        document.querySelector(`#${item}`).checked = true;
-        document.querySelector(`#${item}`).setAttribute('disabled', 'disabled');
-        document.querySelector(`#${item}`).parentNode.className = 'rb death';
-        tickerDiv.innerHTML += `<span class="died">${item} died!</span>`;
-        deaths++;
-        numInfected--;
-        totalPopulation--;
-        document.querySelector('#infected').innerHTML = numInfected;
-        document.querySelector('#population').innerHTML = totalPopulation;
-        document.querySelector('#dead').innerHTML = deaths;
-        const indexInInfected = infected.indexOf(item);
-        if(indexInInfected !== -1){
-            infected.splice(indexInInfected, 1);
+    function maybeInfect(neighbor){
+        if(neighbor === null || neighbor.state !== 'healthy'){ return; }
+        if(roll() < settings.transmission){
+            infect(neighbor);
+        } else {
+            flash(neighbor, 'checking', settings.speed * 5);
         }
-        died.push(item);
-        sick[item] = 0;
-        setTimeout(function(){
-            document.querySelector(`#${item}`).parentNode.className = 'rb dead';
-        }, (speed * 5));
     }
 
-    function survivedMember(memberID){
-        const thisRbSpan = document.querySelector(`#${memberID}`).parentNode;
-        const indexInInfected = infected.indexOf(memberID);
-        if(indexInInfected != -1){
-            thisRbSpan.className = 'rb healed';
-            tickerDiv.innerHTML += `<span class="survived">${memberID} survived!</span>`;
-            numInfected--;
-            document.querySelector('#infected').innerHTML = numInfected;
-            infected.splice(indexInInfected, 1);
-            if( healthy.indexOf(memberID) === -1){
-                sick[memberID] = 0;
-                healthy.push(memberID);
-                setTimeout(function(){
-                    // skip if they were infected again during the delay
-                    if(infected.indexOf(memberID) !== -1){ return; }
-                    thisRbSpan.className = 'rb';
-                    document.querySelector(`#${memberID}`).checked = false;
-                    document.querySelector(`#${memberID}`).removeAttribute('checked');
-                }, (speed * 5));
+    // After the minimum illness duration: a fresh roll to die, recover or stay sick
+    function decideOutcome(person){
+        if(person.intervalsSick >= settings.illnessDuration){
+            const chance = roll();
+            if(chance >= settings.death){
+                kill(person);
+                return;
+            }
+            if(chance < settings.survival){
+                heal(person);
+                return;
             }
         }
+        person.intervalsSick++;
     }
 
-    function infectMember(memberParent, member){
-        memberParent.className = 'rb infected';
-        const inArray = infected.indexOf(member.id);
-        if(inArray === -1){
-            infected.push(member.id);
-            const indexInhealthy = healthy.indexOf(member.id);
-            if(indexInhealthy !== -1){
-                healthy.splice(indexInhealthy, 1);
-            }
-            sick[member.id] = 1;
-            numInfected++;
-            document.querySelector('#infected').innerHTML = numInfected;
-            tickerDiv.innerHTML += `<span>${member.id} became infected!</span>`;
-            setTimeout(function(){
-                // skip if they recovered (by a click) during the delay
-                if(infected.indexOf(member.id) === -1){ return; }
-                member.checked = true;
-                member.setAttribute('checked', 'checked');
-                setTimeout(function(){
-                    memberParent.className = 'rb';
-                }, (speed * 5));
-            }, (speed * 5));
+    function checkForEnding(){
+        const dead = count('dead');
+        const sick = count('sick');
+        // everyone dead is checked first: then no one is sick either
+        if(dead === people.length){ return '#infopanel4'; }
+        if(sick === 0){ return '#infopanel3'; }
+        // everyone still alive is sick (shown once; "Continue Simulation" carries on)
+        if(!shownAllSick && sick === people.length - dead){
+            shownAllSick = true;
+            return '#infopanel5';
         }
+        return null;
     }
 
-    function addRadioBtnClickHandler(){
-        const allRadioBtns = document.querySelectorAll('#theform input[type="radio"]');
-        allRadioBtns.forEach(function(eachBtn){
-            eachBtn.addEventListener('click', function(evt){
-                const thisBtn = evt.target.id;
-                handleBtnClick(thisBtn);
-            });
-        });
-    }
+    /***------- Clicking and keyboard on the grid ------***/
 
-    function handleBtnClick(clickedBtn){
-        if(infected.indexOf(clickedBtn) != -1){
-            survivedMember(clickedBtn);
+    // Click (or Space) a healthy person to infect them, a sick one to heal them
+    formEl.addEventListener('click', function(e){
+        const person = byId.get(e.target.id);
+        if(!person){ return; }
+        if(person.state === 'sick'){
+            heal(person);
+        } else if(person.state === 'healthy'){
+            infect(person);
         }
-        else{
-            const parentSpan = document.querySelector(`#${clickedBtn}`).parentNode;
-            const target = document.querySelector(`#${clickedBtn}`);
-            infectMember(parentSpan, target);
-            setTimeout(function(){
-                parentSpan.className = 'rb';
-            }, 1000);
-        }
-    }
-
-    panelbtns.forEach(function(eachBtn){
-        eachBtn.addEventListener('click', function(){
-            hidePanels();
-            setTimeout(startInterval, 500);
-        });
+        // the browser checks a clicked radio button itself: draw what the model says
+        render(person);
     });
 
-    // handles clicking the restart button in the info panels
-    // reloads the page, starting the simulation over.
-    restartBtns.forEach(function(eachBtn){
-        eachBtn.addEventListener('click', function(){
-            location.reload();
-        });
+    // Arrow keys move around the grid
+    formEl.addEventListener('keydown', function(e){
+        const directions = { ArrowUp: 'above', ArrowDown: 'below', ArrowLeft: 'left', ArrowRight: 'right' };
+        const person = byId.get(e.target.id);
+        if(!directions[e.key] || !person){ return; }
+        e.preventDefault();
+        const next = neighborOf(person, directions[e.key]);
+        if(next){
+            e.target.tabIndex = -1;
+            const nextInput = cells.get(next.id).input;
+            nextInput.tabIndex = 0;
+            nextInput.focus();
+        }
     });
 
-    continueBtns.forEach(function(eachBtn){
-        eachBtn.addEventListener('click', hidePanels);
+    /***------- Pause and Step ------***/
+
+    const pauseBtn = document.querySelector('#pause-btn');
+    const stepBtn = document.querySelector('#step-btn');
+
+    function setRunControls(running){
+        pauseBtn.disabled = !running;
+        stepBtn.disabled = !running || !paused;
+    }
+
+    pauseBtn.addEventListener('click', function(){
+        paused = !paused;
+        pauseBtn.textContent = paused ? 'Play' : 'Pause';
+        pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        stepBtn.disabled = !paused;
+        if(!paused){ letOneThrough(); }
     });
+
+    stepBtn.addEventListener('click', letOneThrough);
+
+    /***------- Panels ------***/
+
+    const infoPanels = document.querySelectorAll('.infopanel');
 
     // Panels are modal <dialog>s: focus moves into them, the page behind can't be reached,
     // and focus returns to where it was when they close.
@@ -451,6 +444,39 @@
         });
     });
 
+    // "Continue" after the initial infection, and after "everyone is sick"
+    document.querySelectorAll('.panelbtn').forEach(function(eachBtn){
+        eachBtn.addEventListener('click', async function(){
+            hidePanels();
+            await sleep(500);
+            runSimulation();
+        });
+    });
+
+    // "Start Over" reloads the page
+    document.querySelectorAll('.restart').forEach(function(eachBtn){
+        eachBtn.addEventListener('click', function(){
+            location.reload();
+        });
+    });
+
+    document.querySelectorAll('.continue').forEach(function(eachBtn){
+        eachBtn.addEventListener('click', hidePanels);
+    });
+
+    document.querySelector('#info-btn').addEventListener('click', function(){
+        showPanel('#infopanel6');
+    });
+
+    /***------- Side panel ------***/
+
+    const panel = document.querySelector('#sidepanel');
+    const heading = document.querySelector('#sidepanel h1');
+    const navBtn = document.querySelector('#nav-toggle');
+    const navArrow = document.querySelector('#nav-toggle img');
+    const panelInfo = document.querySelector('#sidepanel .info');
+    const narrowScreen = window.matchMedia('(max-width: 767px)');
+
     navBtn.addEventListener('click', function(){
         if(panel.classList.contains('closed-panel')){
             panel.className = 'open-panel';
@@ -473,28 +499,35 @@
     narrowScreen.addEventListener('change', updateSidePanelAccess);
     updateSidePanelAccess();
 
-    // Arrow keys move around the grid; Space infects or heals (as a click does)
-    formEl.addEventListener('keydown', function(e){
-        const directions = { ArrowUp: 'above', ArrowDown: 'below', ArrowLeft: 'left', ArrowRight: 'right' };
-        const direction = directions[e.key];
-        if(!direction || e.target.type !== 'radio'){ return; }
+    /***------- Settings forms ------***/
+
+    const infectionLowEnd = document.querySelector('#infection-low-end');
+    const infectionHighEnd = document.querySelector('#infection-high-end');
+    const transmission = document.querySelector('#transmission');
+    const survive = document.querySelector('#survive');
+    const die = document.querySelector('#die');
+    const duration = document.querySelector('#duration');
+    const simSpeed = document.querySelector('#speed');
+    // the settings panel rebuilds its sliders each time it opens, so these are looked up again then
+    let newTransmission, newSurvive, newDie, newDuration, newSimSpeed;
+
+    // First panel: settings for a new run, then the initial infection
+    document.querySelector('#settings').addEventListener('submit', function(e){
         e.preventDefault();
-        const next = neighborOf(e.target.id, direction);
-        if(next){
-            e.target.tabIndex = -1;
-            next.tabIndex = 0;
-            next.focus();
-        }
+        settings.lowStart = parseInt(infectionLowEnd.value);
+        settings.highStart = parseInt(infectionHighEnd.value);
+        settings.transmission = parseInt(transmission.value);
+        settings.survival = parseInt(survive.value);
+        settings.death = parseInt(die.value);
+        settings.illnessDuration = parseInt(duration.value) / 20 + 1;
+        settings.speed = SPEEDS[parseInt(simSpeed.value) / 20];
+        showTransmissionRate();
+        setTimeout(initialInfection, 500);
     });
 
-    /***-------These functions handle the settings------***/
-
-    infoPanelBtn.addEventListener('click', function(){
-        showPanel('#infopanel6');
-    });
-
-    settingsBtn.addEventListener('click', function(){
-        document.querySelector('#new-transmission-rate').innerHTML = newTranmissionRateGuts();
+    // The ⚙ panel: change settings during a run
+    document.querySelector('#cog').addEventListener('click', function(){
+        document.querySelector('#new-transmission-rate').innerHTML = newTransmissionRateGuts();
         document.querySelector('#new-healthy-death').innerHTML = newHealthDeathRatesGuts();
         document.querySelector('#new-illness-duration').innerHTML = newIllnessDurationGuts();
         document.querySelector('#new-simulation-speed').innerHTML = newSpeedGuts();
@@ -513,10 +546,35 @@
         newDuration.addEventListener('input', handleNewDurationForm, true );
         newSimSpeed.addEventListener('input', handleNewSimSpeedForm, true );
     });
-    
+
+    document.querySelector('#update-settings').addEventListener('submit', function(e){
+        e.preventDefault();
+        settings.transmission = parseInt(newTransmission.value);
+        settings.survival = parseInt(newSurvive.value);
+        settings.death = parseInt(newDie.value);
+        settings.illnessDuration = parseInt(newDuration.value) / 20 + 1;
+        settings.speed = SPEEDS[parseInt(newSimSpeed.value) / 20];
+        showTransmissionRate();
+        newTransmission.removeEventListener('input', handleNewTransmissionForm, true );
+        newSurvive.removeEventListener('input', handleNewSurviveForm, true );
+        newDie.removeEventListener('input', handleNewDieForm, true );
+        newDuration.removeEventListener('input', handleNewDurationForm, true );
+        newSimSpeed.removeEventListener('input', handleNewSimSpeedForm, true );
+    });
+
+    // keeps the info panel's transmission percentage in step with the settings
+    function showTransmissionRate(){
+        document.querySelectorAll('.transmission-value').forEach(function(span){
+            span.textContent = settings.transmission;
+        });
+    }
+
+    /***------- Settings sliders ------***/
+    // Each slider is a styled track drawn over invisible <input type="range"> elements.
+    // These functions move the drawn parts to match the inputs.
+
     function handleNewTransmissionForm(e){
-        const thisInput = e.target;
-        oneHandle(thisInput, 1);
+        oneHandle(e.target, 1);
     }
 
     function handleNewSurviveForm(){
@@ -528,41 +586,29 @@
     }
 
     function handleNewDurationForm(e){
-        const thisInput = e.target;
-        oneHandle(thisInput, 20);
+        oneHandle(e.target, 20);
     }
 
     function handleNewSimSpeedForm(e){
-        const thisInput = e.target;
-        oneHandle(thisInput, 20);
+        oneHandle(e.target, 20);
     }
 
-    //settings event handlers...
     infectionLowEnd.oninput = leftHandle;
     infectionHighEnd.addEventListener('input', function(e){
-        const thisInput = e.target;
-        const mode = 'addative';
-        rightHandle(thisInput, mode);
+        rightHandle(e.target, 'addative');
     });
     transmission.addEventListener('input', function(e){
-        const thisInput = e.target;
-        oneHandle(thisInput, 1);
+        oneHandle(e.target, 1);
     });
     survive.oninput = leftHandle;
     die.addEventListener('input', function(e){
-        const thisInput = e.target;
-        const mode = 'subtractive';
-        rightHandle(thisInput, mode);
+        rightHandle(e.target, 'subtractive');
     });
-
     duration.addEventListener('input', function(e){
-        const thisInput = e.target;
-        oneHandle(thisInput, 20);
+        oneHandle(e.target, 20);
     });
-
     simSpeed.addEventListener('input', function(e){
-        const thisInput = e.target;
-        oneHandle(thisInput, 20);
+        oneHandle(e.target, 20);
     });
 
     function leftHandle(){
@@ -590,7 +636,7 @@
         }
         else {
             children[13].childNodes[1].innerHTML=input.value;
-        } 
+        }
     }
 
     function rightHandle2(){
@@ -618,50 +664,6 @@
         children[7].childNodes[1].innerHTML = scaledValue;
     }
 
-    function convertSpeedValue(value){
-        switch(value) {
-            case 0: speed = 1000; break;
-            case 20: speed = 500; break;
-            case 40: speed = 300; break;
-            case 60: speed = 200; break;
-            case 80: speed = 100; break;
-            case 100: speed = 50; break;
-            default: speed = 100;
-        }
-    }
-
-    settings.addEventListener('submit', function(e){
-        e.preventDefault();
-        lowMarker = parseInt(infectionLowEnd.value);
-        highMarker = parseInt(infectionHighEnd.value);
-        transmissionMarker = parseInt(transmission.value);
-        showTransmissionRate();
-        survivalMarker = parseInt(survive.value);
-        deathMarker = parseInt(die.value);
-        illnessDuration = (parseInt(duration.value)/20) + 1;
-        const speedValue = parseInt(simSpeed.value);
-        convertSpeedValue(speedValue);
-        panelNum = 2;
-        setTimeout(initialInfection, 500);
-        //console.log(`min infected ${infectionLowEnd.value}\n max infected ${infectionHighEnd.value}\n transmission % ${transmission.value}\n survival ${survive.value}\n dying ${die.value} `);
-    });
-
-    updateSettings.addEventListener('submit', function(e){
-        e.preventDefault();
-        transmissionMarker = parseInt(newTransmission.value);
-        showTransmissionRate();
-        survivalMarker = parseInt(newSurvive.value);
-        deathMarker = parseInt(newDie.value);
-        illnessDuration = (parseInt(newDuration.value)/20) + 1;
-        convertSpeedValue(parseInt(newSimSpeed.value));
-        newTransmission.removeEventListener('input', handleNewTransmissionForm, true );
-        newSurvive.removeEventListener('input', handleNewSurviveForm, true );
-        newDie.removeEventListener('input', handleNewDieForm, true );
-        newDuration.removeEventListener('input', handleNewDurationForm, true );
-        newSimSpeed.removeEventListener('input', handleNewSimSpeedForm, true );
-        //console.log(`transmission % ${newTransmission.value}\n survival ${newSurvive.value}\n dying ${newDie.value}\n duration ${newDuration.value}\n speed ${newSimSpeed.value} `);
-    });
-
     // Screen readers announce a slider's raw value. Where that isn't what it means
     // (death 98 = 2%, duration 40 = 2 intervals, speed 80 = 4 of 5), say what it means.
     function describeSliderValue(input){
@@ -686,81 +688,57 @@
         }
     });
 
-    /***-------Helper functions------***/
+    /***------- Settings panel templates ------***/
 
-    // keeps the info panel's transmission percentage in step with the settings
-    function showTransmissionRate(){
-        document.querySelectorAll('.transmission-value').forEach(function(span){
-            span.textContent = transmissionMarker;
-        });
-    }
-
-    function getRandomInt(min, max) {
-        return Math.floor(Math.random() * (max - min + 1)) + min;
-    }
-
-    /***-------HTML Templates------***/
-    function newTranmissionRateGuts(){
-        const guts = `
+    function newTransmissionRateGuts(){
+        return `
         <div>
-            <div fill-left style="width:${transmissionMarker}%;"></div>
-            <div inverse-right style="width:${100-transmissionMarker}%;"></div>
-            <span thumb style="left:${transmissionMarker}%;"></span>
-            <div sign style="left:${transmissionMarker}%;">
-                <span class="value">${transmissionMarker}</span>
+            <div fill-left style="width:${settings.transmission}%;"></div>
+            <div inverse-right style="width:${100-settings.transmission}%;"></div>
+            <span thumb style="left:${settings.transmission}%;"></span>
+            <div sign style="left:${settings.transmission}%;">
+                <span class="value">${settings.transmission}</span>
             </div>
         </div>
-        <input type="range" value="${transmissionMarker}" max="95" min="1" step="1" id="new-transmission" aria-label="Transmission rate, percent"> `;
-        return guts;
+        <input type="range" value="${settings.transmission}" max="95" min="1" step="1" id="new-transmission" aria-label="Transmission rate, percent"> `;
     }
 
     function newHealthDeathRatesGuts(){
-        const guts =`
+        return `
         <div>
-            <div fill-left style="width:${survivalMarker}%;"></div>
-            <div fill-right style="width:${100-deathMarker}%;"></div>
-            <div middle style="left:${survivalMarker}%;right:${100-deathMarker}%;"></div>
-            <span thumb style="left:${survivalMarker}%;"></span>
-            <span thumb style="left:${deathMarker}%"></span>
-            <div sign style="left:${survivalMarker}%;">
-                <span class="value">${survivalMarker}</span>
+            <div fill-left style="width:${settings.survival}%;"></div>
+            <div fill-right style="width:${100-settings.death}%;"></div>
+            <div middle style="left:${settings.survival}%;right:${100-settings.death}%;"></div>
+            <span thumb style="left:${settings.survival}%;"></span>
+            <span thumb style="left:${settings.death}%"></span>
+            <div sign style="left:${settings.survival}%;">
+                <span class="value">${settings.survival}</span>
             </div>
-            <div sign style="left:${deathMarker}%;">
-                <span class="value">${100-deathMarker}</span>
+            <div sign style="left:${settings.death}%;">
+                <span class="value">${100-settings.death}</span>
             </div>
         </div>
-        <input type="range" value="${survivalMarker}" max="100" min="1" step="1" id="new-survive" aria-label="Chance of recovering, percent">
-        <input type="range" value="${deathMarker}" max="100" min="1" step="1" id="new-die" aria-label="Chance of dying">`;
-        return guts;
+        <input type="range" value="${settings.survival}" max="100" min="1" step="1" id="new-survive" aria-label="Chance of recovering, percent">
+        <input type="range" value="${settings.death}" max="100" min="1" step="1" id="new-die" aria-label="Chance of dying">`;
     }
 
     function newIllnessDurationGuts(){
-        const illnessFormValue = ((illnessDuration-1)*20);
-        const guts =`
+        const illnessFormValue = (settings.illnessDuration - 1) * 20;
+        return `
         <div>
             <div fill-left style="width:${illnessFormValue}%;"></div>
             <div inverse-right style="width:${100-illnessFormValue}%;"></div>
             <span thumb style="left:${illnessFormValue}%;"></span>
             <div sign style="left:${illnessFormValue}%;">
-                <span class="value">${illnessDuration-1}</span>
+                <span class="value">${settings.illnessDuration-1}</span>
             </div>
         </div>
         <input type="range" value="${illnessFormValue}" max="100" min="0" step="20" id="new-duration" aria-label="Minimum illness duration">`;
-        return guts;
     }
 
     function newSpeedGuts(){
-        let speedVal = 100;
-        switch(speed) {
-            case 1000: speedVal = 0; break;
-            case 500: speedVal = 20; break;
-            case 300: speedVal = 40; break;
-            case 200: speedVal = 60; break;
-            case 100: speedVal = 80; break;
-            case 50: speedVal = 100; break;
-            default: speedVal = 100;
-        }
-        const guts =`
+        const speedVal = Math.max(0, SPEEDS.indexOf(settings.speed)) * 20;
+        return `
         <div>
             <div fill-left style="width:${speedVal}%;"></div>
             <div inverse-right style="width:${100-speedVal}%;"></div>
@@ -770,7 +748,11 @@
             </div>
         </div>
         <input type="range" value="${speedVal}" max="100" min="0" step="20" id="new-speed" aria-label="Simulation speed">`;
-        return guts;
     }
-    
+
+    /***------- Start ------***/
+
+    setRunControls(false);
+    createPopulation();
+
 })();

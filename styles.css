@@ -91,6 +91,38 @@ a:focus-visible,
 
 
 
+#run-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+#run-controls button {
+    flex: 1;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 14px;
+    color: #000;
+    background-color: #fff;
+    border: 1px solid #666;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#run-controls button[aria-pressed="true"] { background-color: gold; } /* paused: the same gold as "checking" */
+
+#run-controls button:disabled {
+    color: #595959;
+    background-color: rgba(255, 255, 255, .5);
+    cursor: default;
+}
+
+#run-controls p {
+    flex-basis: 100%;
+    margin: 0;
+}
+
 /**** ------ Main Form Styling ----- ****/
 #theform {
     overflow: hidden;

@@ -24,15 +24,27 @@ die or stay sick according to the settings.
 
 ## How the simulation works
 
-- `createRadioBtnRow()` fills the stage row by row; IDs are `r<row>p<position>`.
-- Settings panel (`#infopanel1`) → `initialInfection()` → `startInterval()` →
-  `transmitInfection()` walks a copy of the infected list (`intInfected`), checking each
-  person's four neighbours (`neighborOf()`, `surroundingItem()`), then
-  `processThisItem()` rolls recover / die / stay sick once the person has been sick for
-  `illnessDuration` intervals.
-- State lives in arrays (`population`, `healthy`, `infected`, `died`), the `sick` map
-  (intervals sick per ID) and the radio buttons themselves. Timing is chains of
-  `setTimeout` scaled by `speed`.
+`script.js` is in four parts, in this order; keep new code in the right one.
+
+1. **Settings:** the `settings` object (`lowStart`, `highStart`, `transmission`,
+   `survival`, `death`, `illnessDuration`, `speed` in ms) and `SPEEDS`.
+2. **Model:** `people` (plain objects `{ id, row, col, state, intervalsSick }`, state
+   `healthy` / `sick` / `dead`), `grid[row][col]`, `byId`. `neighborOf()`, `count()`,
+   `roll()`, and the state changes `infect()`, `heal()`, `kill()`. **No HTML here.**
+   IDs are `r<row>p<position>` counting from 1; `row` / `col` count from 0.
+3. **View:** `cells` (each person's radio button, `<span>` and highlight), `render(person)`
+   draws checked = sick or dead, disabled = dead, plus the highlight class;
+   `flash()` shows a highlight for a while (a newer flash wins); `renderStats()`,
+   `log()` (ticker, last 50), `showMessage()`, `showProgress()`.
+4. **Simulation:** `async` functions with `sleep()`: `createPopulation()` →
+   settings panel → `initialInfection()` → `runSimulation()` loops `runInterval()`, which
+   gives each person sick at the start a `takeTurn()` (check the four neighbours,
+   `maybeInfect()`, then `decideOutcome()`), until `checkForEnding()` returns a panel.
+   **Pause/Step:** `runInterval()` awaits `checkpoint()` before each person; while paused
+   it waits there, Step releases one person, Play releases and stops waiting.
+
+After that: grid click and keyboard handlers, Pause/Step buttons, panels, side panel,
+settings forms, and the slider code (unchanged from 2021, see ideas).
 - End screens: `#infopanel4` everyone died, `#infopanel3` eradicated, `#infopanel5`
   everyone still alive is sick (shown once).
 - Panels are modal `<dialog>`s opened with `showPanel()` and closed with `hidePanels()`;
@@ -49,21 +61,36 @@ die or stay sick according to the settings.
 
 From the December 2026 review, roughly in order:
 
-1. Separate the model from the view: a grid of plain objects plus one `render()`;
-   `async`/`await` with a `sleep()` helper instead of nested timeouts; a Pause/Step button.
-2. Rebuild the sliders with one reusable function and CSS custom properties (they find
+1. Rebuild the sliders with one reusable function and CSS custom properties (they find
    their parts by `childNodes` index now).
-3. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
+2. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
    envelopes, one pentatonic scale, at most one sound per event type per step, optional
    drone tied to the infected share. The sound button is in the HTML with `hidden`:
    remove that and keep `aria-pressed` in step when it works.
-4. Features: a canvas line chart of healthy / infected / recovered / dead per interval,
-   an immunity setting, settings saved in `localStorage` and the URL, recompute the grid
-   on resize, restart without reloading, cap the ticker's length.
+3. Features: a canvas line chart of healthy / infected / recovered / dead per interval
+   (count in `runSimulation()` after each interval), an immunity setting (a
+   `recovered` state in the model), settings saved in `localStorage` and the URL,
+   recompute the grid on resize, restart without reloading.
 
 ## Change log
 
 Newest first.
+
+### 2026-12-04: Restructured: model, view and an async loop
+
+- `script.js` rewritten in four parts (settings, model, view, simulation). The
+  population is plain objects in a grid; the radio buttons only show it. The `healthy`,
+  `infected`, `died` arrays, the `sick` map and the DOM-as-state checks are gone.
+- The five levels of nested `setTimeout` became `async` / `await` with `sleep()`.
+- New **Pause / Step** buttons under the message area (`#run-controls`): Pause stops
+  before the next sick person's turn, Step lets one through, Play carries on.
+- The grid is built with `createElement` and a `DocumentFragment` per row (it used
+  `innerHTML +=`, re-reading the whole grid each row). One click handler on the grid
+  instead of one per radio button.
+- The ticker keeps the last 50 messages (it grew without limit).
+- Small visible change: a newly infected person's dot appears at once, under the
+  orange highlight (it used to appear after a delay).
+- Settings and slider code unchanged except for names (`settings.transmission` etc.).
 
 ### 2026-12-04: Accessibility
 
@@ -150,7 +177,23 @@ design courses. Each is real, small and easy to show in the before/after diffs.
   reinfected before their "recovered" colour clears). Check state when the timer fires.
   Nested timeouts are a good lead-in to promises and `async`/`await`.
 - **The DOM as the database.** Keeping state in radio buttons is a delightful hack and a
-  clear way to show why apps separate model from view.
+  clear way to show why apps separate model from view. Compare the commits before and
+  after the restructure: the same features, and several bugs from the first fix commit
+  (the mixed-up lists, delayed updates undoing newer ones, counting attributes) came
+  from keeping state in two places, arrays and radio buttons, that drifted apart.
+- **Model, view, render.** `infect()` changes one object, then `render(person)` draws it.
+  Drawing from state means the screen can't disagree with the data. It's the idea
+  behind React and friends, in 20 lines of plain JavaScript.
+- **From callback pyramids to `async` / `await`.** Five nested `setTimeout`s became a
+  `for` loop with `await sleep(speed)`. A good first use of promises: wrap `setTimeout`
+  in a `Promise`, then write timed sequences top to bottom.
+- **Pausing with a promise.** `checkpoint()` returns a promise that only resolves when
+  Play or Step calls its `resolve`. Shows that a promise is just "something to wait for",
+  not only network requests.
+- **Event delegation.** One click listener on the grid's form instead of 1,000 on the
+  radio buttons; `e.target` says which was clicked.
+- **Building many elements.** `innerHTML +=` in a loop re-parses everything each time;
+  `createElement` into a `DocumentFragment` builds offscreen and adds once.
 
 ### HTML and CSS
 
