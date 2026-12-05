@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infected!</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/normalize/8.0.1/normalize.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@100;300&display=swap" rel="stylesheet">
+    <link href="styles.css" rel="stylesheet">
+</head>
+<body>
+    <main>
+        <section id="sidepanel" class="closed-panel">
+            <nav id="mobilenav"><img src="images/chevron-circle-right-solid.svg" alt="arrow" class="point-right"></nav>
+            <h1 class="closed-heading">Infected!</h1>
+            <div class="info">
+                <div id="basic">
+                    <p>A fun, interactive data visualization of infection inspired by the COVID-19 pandemic.</p>
+                    <div id="controls">
+                        <img src="images/cog-solid.svg" id="cog" alt="settings">
+                        <img src="images/volume-mute-solid.svg" id="audio-setting" class="muted" alt="audio muted">
+                        <img src="images/info-circle-solid.svg" id="info-btn" alt="info about the simulation">
+                    </div>
+                </div>
+
+                <div id="messages">
+                    <p>A message can go in here.</p>
+                </div>
+
+                <div id="stats">
+                    <ol>
+                        <li>Population: <span id="population">0</span></li>
+                        <li>Infected: <span id="infected">0</span></li>
+                        <li>Deaths: <span id="dead">0</span></li>
+                    </ol>
+                </div>
+                <div id="credit">
+                    <p>HTML, CSS and JavaScript carefully hand crafted by <a href="https://wmmead.com">William Mead</a></p>
+                </div>
+            </div>
+
+        </section>
+        <div id="world">
+            <form id="theform">
+                <span class="rb"><input type="radio"></span>
+            </form>
+            <div id="overlay" class="frosted showing">
+                <section class="infopanel" id="infopanel1">
+                    <article>
+                        <header class="article-header">
+                            <img src="images/cog-solid.svg" alt="settings icon">
+                            <h2>Infected Settings</h2>
+                        </header>	
+                
+                        <form id="settings">
+                            <section>
+                                <header>
+                                <h3>Reasonable Defaults</h3>
+                                <p>If you haven't tried this simulation before, you might just use the default settings and click the &ldquo;Use Defaults&rdquo; button below. Otherwise feel free to play with the settings!</p>
+
+                                <button type="submit" id="send" class="continue">Use Defaults</button>
+                                </header>
+                                <h3>Intially Sick</h3>
+                                <p>You can set the potential range for the initial infection. The default is 1% at the low end and 10% at the high end. A random percentage between the two values you choose will be set.</p>
+                                <div slider id="initial-disease">
+                                    <div>
+                                        <div inverse-left style="width:0%;"></div>
+                                        <div inverse-right style="width:90%;"></div>
+                                        <div range style="left:0%;right:90%;"></div>
+                                        <span thumb style="left:0%;"></span>
+                                        <span thumb style="left:10%;"></span>
+                                        <div sign style="left:0%;">
+                                            <span id="value">1</span>
+                                        </div>
+                                        <div sign style="left:10%;">
+                                            <span id="value">10</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" tabindex="0" value="1" max="95" min="1" step="1" id="infection-low-end">
+                                    <input type="range" tabindex="1" value="10" max="95" min="1" step="1" id="infection-high-end">
+                                </div>     
+                            </section>
+                
+                            <section>
+                                <h3>Transmission Rate</h3>
+                                <p>What are the chances that an infected member will infect it's neighbors? A higher number means more individuals will get infected. The default is 10%</p>
+                                <div slider id="transmission-rate">
+                                    <div>
+                                        <div fill-left style="width:10%;"></div>
+                                        <div inverse-right style="width:90%;"></div>
+                                        <span thumb style="left:10%;"></span>
+                                        <div sign style="left:10%;">
+                                            <span id="value">10</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" tabindex="2" value="10" max="95" min="1" step="1" id="transmission">
+                                </div>     
+                            </section>
+                
+                            <section>
+                                <h3>Survival / Death Rate</h3>
+                                <p>After an individual has become infected and is sick for two intervals, that member of the community has a chance of becoming healthy again, or of dying. The control on the left will set the percentage chance that each sick indidual will become healthy again. The control on the right sets the percentage chance that each sick indidual will die.</p> 
+                                <p>Depending on chances, the individual can become healthy, die or just stay sick for another interval. The defaults are set so that there is a 10% chance that each sick individual will become healthy again, anda a 2% chance each individual will die, otherwise they stay sick.</p>
+                                <div slider id="healthy-death">
+                                    <div>
+                                        <div fill-left style="width:10%;"></div>
+                                        <div fill-right style="width:2%;"></div>
+                                        <div middle style="left:10%;right:2%;"></div>
+                                        <span thumb style="left:10%;"></span>
+                                        <span thumb style="left:98%;"></span>
+                                        <div sign style="left:10%;">
+                                            <span id="value">10</span>
+                                        </div>
+                                        <div sign style="left:98%;">
+                                            <span id="value">2</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" tabindex="3" value="10" max="100" min="1" step="1" id="survive">
+                                    <input type="range" tabindex="4" value="98" max="100" min="1" step="1" id="die">
+                                </div>     
+                            </section>
+                            
+                            <section>
+                                <h3>Minimum Illness Duration</h3>
+                                <p>How long will sick individuals remain sick, at a minimum, once they become sick? The default is two intervals. On the third interval sick individuals have a chance of recovering from the illness or dying.</p>
+                                <div slider id="illness-duration">
+                                    <div>
+                                        <div fill-left style="width:40%;"></div>
+                                        <div inverse-right style="width:60%;"></div>
+                                        <span thumb style="left:40%;"></span>
+                                        <div sign style="left:40%;">
+                                            <span id="value">2</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" tabindex="5" value="40" max="100" min="0" step="20" id="duration">
+                                </div>     
+                            </section>
+
+                            <section>
+                                <h3>Simualtion Speed</h3>
+                                <p>This sets how quickly the simulation runs. Lower settings will run slower, higher settings will run faster.</p>
+                                <div slider id="simulation-speed">
+                                    <div>
+                                        <div fill-left style="width:80%;"></div>
+                                        <div inverse-right style="width:20%;"></div>
+                                        <span thumb style="left:80%;"></span>
+                                        <div sign style="left:80%;">
+                                            <span id="value">4</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" tabindex="6" value="80" max="100" min="0" step="20" id="speed">
+                                </div>     
+                            </section>
+                            <button type="submit" id="send" class="continue">Change Settings</button>
+                        </form>
+                    </article>
+                    <article id="infected-info">
+                        <header class="article-header">
+                            <img src="images/info-circle-solid.svg" alt="info icon">
+                            <h2>Infected Information</h2>
+                        </header>
+                
+                        <h3>What's a Time Interval?</h3> 
+                        <p>The simulation happens within time intervals. You can think of each interval as ~ a week of time. During that time, each healthy member of the population that is to the left, right, above or below an infected individual is checked and has a 10% chance of becoming infected.</p>
+                
+                        <h3>What the What?</h3> 
+                        <p>In case it’s not obvious what the different elements mean, here is a key:</p>
+                        <figure class="key">
+                            <img src="images/healthy.png" alt="healthy">
+                            <p>Healthy</p>
+                            <img src="images/current.png" alt="current">
+                            <p>Current individual</p>
+                            <img src="images/sick.png" alt="sick">
+                            <p>Sick</p>
+                            <img src="images/checking.png" alt="checking">
+                            <p>Checking for infection</p>
+                            <img src="images/infected.png" alt="infected">
+                            <p>Infected</p>
+                            <img src="images/survived.png" alt="survived">
+                            <p>Recovering from infection</p>
+                            <img src="images/dead.png" alt="dead">
+                            <p>Dead &#128128;</p>
+                        </figure>
+                
+                        <h2>Interactive!</h2> 
+                        <p>You may have noticed that this project is interactive! You can click healthy members of the population, and they will become infected. Or you can click infected members and they will become healthy. The dead ones are, well, dead.</p> 
+                
+                        <p>This is the last of the info screens. The simulation will continue until everyone in the population is dead or the infection has been completely wiped out. Enjoy!</p>
+                        
+                        <p><a href="mailto:&#098;&#105;&#108;&#108;&#064;&#109;&#101;&#097;&#100;&#100;&#101;&#115;&#105;&#103;&#110;&#046;&#110;&#101;&#116;">Reach out</a> if you have comments, questions or suggestions.<br>&mdash; Bill Mead</p>
+                        </p>
+                    </article>
+                </section>
+
+                <section class="infopanel" id="infopanel2">
+                    <h2>Oh Noos!</h2> 
+                    <p><span id="percentage"></span> percentage of the population became infected!</p>
+
+                    <button class="panelbtn">Continue</button>
+                </section>
+
+                <section class="infopanel" id="infopanel3">
+                    <h2>Horray!</h2> 
+                    <p>The infection has been eradicated!</p>
+                    <p id="data"></p>
+                    <p>You can restart the simulation with different settings.</p>
+                    <button class="restart">Start Over</button>
+                </section>
+
+                <section class="infopanel" id="infopanel4">
+                    <h2>Oh Snap!</h2> 
+                    <p>Everyone died! That is one virulent infection!</p>
+                    <p>You can restart the simulation with different settings.</p>
+                    <button class="restart">Start Over</button>
+                </section>
+
+                <section class="infopanel" id="infopanel5">
+                    <h2>This bug is virulent!</h2> 
+                    <p>Everyone in the whole population is sick!</p>
+                    <p>You can continue the simualtion and see if some members of the community get over this bug, or if they die. You could change the settings for the simulation or restart it entirely.</p>
+                    <button class="panelbtn">Continue Simulation</button>
+                    <button class="restart">Start Over</button>
+                </section>
+
+                <section class="infopanel" id="infopanel6">
+                    <article id="infected-info2">
+                        <header class="article-header">
+                            <img src="images/info-circle-solid.svg" alt="info icon">
+                            <h2>Infected Information</h2>
+                        </header>
+                
+                        <h3>What's a Time Interval?</h3> 
+                        <p>The simulation happens within time intervals. You can think of each interval as ~ a week of time. During that time, each healthy member of the population that is to the left, right, above or below an infected individual is checked and has a 10% chance of becoming infected.</p>
+                
+                        <h3>What the What?</h3> 
+                        <p>In case it’s not obvious what the different elements mean, here is a key:</p>
+                        <figure class="key">
+                            <img src="images/healthy.png" alt="healthy">
+                            <p>Healthy</p>
+                            <img src="images/current.png" alt="current">
+                            <p>Current individual</p>
+                            <img src="images/sick.png" alt="sick">
+                            <p>Sick</p>
+                            <img src="images/checking.png" alt="checking">
+                            <p>Checking for infection</p>
+                            <img src="images/infected.png" alt="infected">
+                            <p>Infected</p>
+                            <img src="images/survived.png" alt="survived">
+                            <p>Recovering from infection</p>
+                            <img src="images/dead.png" alt="dead">
+                            <p>Dead &#128128;</p>
+                        </figure>
+                
+                        <h2>Interactive!</h2> 
+                        <p>You may have noticed that this project is interactive! You can click healthy members of the population, and they will become infected. Or you can click infected members and they will become healthy. The dead ones are, well, dead.</p> 
+                
+                        <p>This is the last of the info screens. The simulation will continue until everyone in the population is dead or the infection has been completely wiped out. Enjoy!</p>
+                        
+                        <p><a href="mailto:&#098;&#105;&#108;&#108;&#064;&#109;&#101;&#097;&#100;&#100;&#101;&#115;&#105;&#103;&#110;&#046;&#110;&#101;&#116;">Reach out</a> if you have comments, questions or suggestions.<br>&mdash; Bill Mead</p>
+                        </p>
+                        <button class="continue">Continue the Simulation</button>
+                    </article>
+                </section>
+                <section class="infopanel" id="infopanel7">
+                    <article>
+                        <header class="article-header">
+                            <img src="images/cog-solid.svg" alt="settings icon">
+                            <h2>Infected Settings</h2>
+                        </header>	
+                
+                        <form id="update-settings">
+                            <section>
+                                <header>
+                                <h3>Change The Settings</h3>
+                                <p>You can update the settings the simulation uses!</p>
+                                </header>
+
+                                <h3>Transmission Rate</h3>
+                                <div slider id="new-transmission-rate">
+                                    <div>
+                                        <div fill-left style="width:10%;"></div>
+                                        <div inverse-right style="width:90%;"></div>
+                                        <span thumb style="left:10%;"></span>
+                                        <div sign style="left:10%;">
+                                            <span id="value">10</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" value="10" max="95" min="1" step="1" id="new-transmission">
+                                </div>     
+
+                                <h3>Survival / Death Rate</h3>
+                                <div slider id="new-healthy-death">
+                                    <div>
+                                        <div fill-left style="width:10%;"></div>
+                                        <div fill-right style="width:2%;"></div>
+                                        <div middle style="left:10%;right:2%;"></div>
+                                        <span thumb style="left:10%;"></span>
+                                        <span thumb style="left:98%;"></span>
+                                        <div sign style="left:10%;">
+                                            <span id="value">10</span>
+                                        </div>
+                                        <div sign style="left:98%;">
+                                            <span id="value">2</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" value="10" max="100" min="1" step="1" id="new-survive">
+                                    <input type="range" value="98" max="100" min="1" step="1" id="new-die">
+                                </div>     
+
+                                <h3>Minimum Illness Duration</h3>
+                                <div slider id="new-illness-duration">
+                                    <div>
+                                        <div fill-left style="width:40%;"></div>
+                                        <div inverse-right style="width:60%;"></div>
+                                        <span thumb style="left:40%;"></span>
+                                        <div sign style="left:40%;">
+                                            <span id="value">2</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" value="40" max="100" min="0" step="20" id="new-duration">
+                                </div>     
+                            </section>
+
+                            <section>
+                                <h3>Simualtion Speed</h3>
+                                <div slider id="new-simulation-speed">
+                                    <div>
+                                        <div fill-left style="width:80%;"></div>
+                                        <div inverse-right style="width:20%;"></div>
+                                        <span thumb style="left:80%;"></span>
+                                        <div sign style="left:80%;">
+                                            <span id="value">4</span>
+                                        </div>
+                                    </div>
+                                    <input type="range" value="80" max="100" min="0" step="20" id="new-speed">
+                                </div>     
+                            </section>
+                            <button type="submit" id="update-settings" class="continue">Update the Settings</button>
+                        </form>
+                    </article>
+                </section>
+            </div> <!-- End overlay div -->
+        </div> <!-- End world div -->
+    </main>
+    <footer>
+        <div id="ticker"><div></div></div>
+    </footer>
+    <script src="script.js"></script>
+</body>
+</html>
