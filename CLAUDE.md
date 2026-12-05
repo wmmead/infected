@@ -42,25 +42,34 @@ die or stay sick according to the settings.
 
 From the December 2026 review, roughly in order:
 
-1. Typos ("Simualtion", "Intially", "indidual", "anda", "Horray", "it's neighbors",
-   "X percentage of the population"), duplicate IDs (`send`, `value`,
-   `update-settings`), the info text that always says "10%".
-2. Accessibility: icons as `<button>`s, `<dialog>` for the panels, hide the grid from
+1. Accessibility: icons as `<button>`s, `<dialog>` for the panels, hide the grid from
    screen readers and announce counts in a live region, `prefers-reduced-motion`.
-3. Separate the model from the view: a grid of plain objects plus one `render()`;
+2. Separate the model from the view: a grid of plain objects plus one `render()`;
    `async`/`await` with a `sleep()` helper instead of nested timeouts; a Pause/Step button.
-4. Rebuild the sliders with one reusable function and CSS custom properties (they find
+3. Rebuild the sliders with one reusable function and CSS custom properties (they find
    their parts by `childNodes` index now).
-5. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
+4. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
    envelopes, one pentatonic scale, at most one sound per event type per step, optional
    drone tied to the infected share. The mute button is already in the HTML.
-6. Features: a canvas line chart of healthy / infected / recovered / dead per interval,
+5. Features: a canvas line chart of healthy / infected / recovered / dead per interval,
    an immunity setting, settings saved in `localStorage` and the URL, recompute the grid
    on resize, restart without reloading, cap the ticker's length.
 
 ## Change log
 
 Newest first.
+
+### 2026-12-04: Typos and duplicate IDs
+
+- Typos: "Initially", "Simulation" (×3), "individual" (×2), "and a", "Hooray",
+  "its neighbors", and "X% of the population" (was "X percentage of the population").
+- Two stray `</p>` tags removed; the progress bar's `<div>`s are now closed.
+- Duplicate IDs: slider labels use `class="value"` (was `id="value"` ×17), and the
+  submit buttons lost `id="send"` (×2) and `id="update-settings"` (also the form's ID).
+- The info panels' "has a 10% chance" now follows the transmission setting
+  (`.transmission-value`, `showTransmissionRate()`).
+- Slider bubbles show the setting itself: the transmission bubble showed the thumb's
+  position (25 read as 26), and the death-rate bubble is now exactly 100 − value.
 
 ### 2026-12-04: Bug fixes (commit 2a3bfb2)
 
@@ -122,8 +131,15 @@ design courses. Each is real, small and easy to show in the before/after diffs.
 
 - **Using form controls as art.** Radio buttons as a population is a memorable example of
   turning everyday UI elements into a visualization.
-- **Duplicate IDs** (`id="value"` repeated) are invalid and make `querySelector` return the
-  wrong element.
+- **Duplicate IDs** (`id="value"` 17 times) are invalid and make `querySelector` return the
+  first match only. The browser doesn't complain, so a quick check helps:
+  `[...document.querySelectorAll('[id]')].map(e => e.id)` and look for repeats. Use a
+  class for anything that appears more than once.
+- **Position is not value.** A range from 1 to 95 at value 25 sits at 25.5% of the
+  track; the slider bubble showed the position, so it read 26. Display the value, use the
+  position only for placement.
+- **Hard-coded text goes stale.** The info panel said "10% chance" whatever the setting.
+  Text that describes a setting should be filled in from it.
 - **`childNodes` counts whitespace.** The sliders find their parts by `childNodes[11]`;
   reformatting the HTML breaks them. Compare `children`, classes, or custom properties.
 - **Custom sliders** layered over transparent `<input type="range">` elements: a good

@@ -61,9 +61,9 @@
                                 <h3>Reasonable Defaults</h3>
                                 <p>If you haven't tried this simulation before, you might just use the default settings and click the &ldquo;Use Defaults&rdquo; button below. Otherwise feel free to play with the settings!</p>
 
-                                <button type="submit" id="send" class="continue">Use Defaults</button>
+                                <button type="submit" class="continue">Use Defaults</button>
                                 </header>
-                                <h3>Intially Sick</h3>
+                                <h3>Initially Sick</h3>
                                 <p>You can set the potential range for the initial infection. The default is 1% at the low end and 10% at the high end. A random percentage between the two values you choose will be set.</p>
                                 <div slider id="initial-disease">
                                     <div>
@@ -73,10 +73,10 @@
                                         <span thumb style="left:0%;"></span>
                                         <span thumb style="left:10%;"></span>
                                         <div sign style="left:0%;">
-                                            <span id="value">1</span>
+                                            <span class="value">1</span>
                                         </div>
                                         <div sign style="left:10%;">
-                                            <span id="value">10</span>
+                                            <span class="value">10</span>
                                         </div>
                                     </div>
                                     <input type="range" tabindex="0" value="1" max="95" min="1" step="1" id="infection-low-end">
@@ -86,14 +86,14 @@
                 
                             <section>
                                 <h3>Transmission Rate</h3>
-                                <p>What are the chances that an infected member will infect it's neighbors? A higher number means more individuals will get infected. The default is 10%</p>
+                                <p>What are the chances that an infected member will infect its neighbors? A higher number means more individuals will get infected. The default is 10%.</p>
                                 <div slider id="transmission-rate">
                                     <div>
                                         <div fill-left style="width:10%;"></div>
                                         <div inverse-right style="width:90%;"></div>
                                         <span thumb style="left:10%;"></span>
                                         <div sign style="left:10%;">
-                                            <span id="value">10</span>
+                                            <span class="value">10</span>
                                         </div>
                                     </div>
                                     <input type="range" tabindex="2" value="10" max="95" min="1" step="1" id="transmission">
@@ -102,8 +102,8 @@
                 
                             <section>
                                 <h3>Survival / Death Rate</h3>
-                                <p>After an individual has become infected and is sick for two intervals, that member of the community has a chance of becoming healthy again, or of dying. The control on the left will set the percentage chance that each sick indidual will become healthy again. The control on the right sets the percentage chance that each sick indidual will die.</p> 
-                                <p>Depending on chances, the individual can become healthy, die or just stay sick for another interval. The defaults are set so that there is a 10% chance that each sick individual will become healthy again, anda a 2% chance each individual will die, otherwise they stay sick.</p>
+                                <p>After an individual has become infected and is sick for two intervals, that member of the community has a chance of becoming healthy again, or of dying. The control on the left will set the percentage chance that each sick individual will become healthy again. The control on the right sets the percentage chance that each sick individual will die.</p> 
+                                <p>Depending on chances, the individual can become healthy, die or just stay sick for another interval. The defaults are set so that there is a 10% chance that each sick individual will become healthy again, and a 2% chance each individual will die, otherwise they stay sick.</p>
                                 <div slider id="healthy-death">
                                     <div>
                                         <div fill-left style="width:10%;"></div>
@@ -112,10 +112,10 @@
                                         <span thumb style="left:10%;"></span>
                                         <span thumb style="left:98%;"></span>
                                         <div sign style="left:10%;">
-                                            <span id="value">10</span>
+                                            <span class="value">10</span>
                                         </div>
                                         <div sign style="left:98%;">
-                                            <span id="value">2</span>
+                                            <span class="value">2</span>
                                         </div>
                                     </div>
                                     <input type="range" tabindex="3" value="10" max="100" min="1" step="1" id="survive">
@@ -132,7 +132,7 @@
                                         <div inverse-right style="width:60%;"></div>
                                         <span thumb style="left:40%;"></span>
                                         <div sign style="left:40%;">
-                                            <span id="value">2</span>
+                                            <span class="value">2</span>
                                         </div>
                                     </div>
                                     <input type="range" tabindex="5" value="40" max="100" min="0" step="20" id="duration">
@@ -140,7 +140,7 @@
                             </section>
 
                             <section>
-                                <h3>Simualtion Speed</h3>
+                                <h3>Simulation Speed</h3>
                                 <p>This sets how quickly the simulation runs. Lower settings will run slower, higher settings will run faster.</p>
                                 <div slider id="simulation-speed">
                                     <div>
@@ -148,13 +148,13 @@
                                         <div inverse-right style="width:20%;"></div>
                                         <span thumb style="left:80%;"></span>
                                         <div sign style="left:80%;">
-                                            <span id="value">4</span>
+                                            <span class="value">4</span>
                                         </div>
                                     </div>
                                     <input type="range" tabindex="6" value="80" max="100" min="0" step="20" id="speed">
                                 </div>     
                             </section>
-                            <button type="submit" id="send" class="continue">Change Settings</button>
+                            <button type="submit" class="continue">Change Settings</button>
                         </form>
                     </article>
                     <article id="infected-info">
@@ -164,7 +164,7 @@
                         </header>
                 
                         <h3>What's a Time Interval?</h3> 
-                        <p>The simulation happens within time intervals. You can think of each interval as ~ a week of time. During that time, each healthy member of the population that is to the left, right, above or below an infected individual is checked and has a 10% chance of becoming infected.</p>
+                        <p>The simulation happens within time intervals. You can think of each interval as ~ a week of time. During that time, each healthy member of the population that is to the left, right, above or below an infected individual is checked and has a <span class="transmission-value">10</span>% chance of becoming infected.</p>
                 
                         <h3>What the What?</h3> 
                         <p>In case it’s not obvious what the different elements mean, here is a key:</p>
@@ -191,19 +191,18 @@
                         <p>This is the last of the info screens. The simulation will continue until everyone in the population is dead or the infection has been completely wiped out. Enjoy!</p>
                         
                         <p><a href="mailto:&#098;&#105;&#108;&#108;&#064;&#109;&#101;&#097;&#100;&#100;&#101;&#115;&#105;&#103;&#110;&#046;&#110;&#101;&#116;">Reach out</a> if you have comments, questions or suggestions.<br>&mdash; Bill Mead</p>
-                        </p>
                     </article>
                 </section>
 
                 <section class="infopanel" id="infopanel2">
                     <h2>Oh Noos!</h2> 
-                    <p><span id="percentage"></span> percentage of the population became infected!</p>
+                    <p><span id="percentage"></span>% of the population became infected!</p>
 
                     <button class="panelbtn">Continue</button>
                 </section>
 
                 <section class="infopanel" id="infopanel3">
-                    <h2>Horray!</h2> 
+                    <h2>Hooray!</h2> 
                     <p>The infection has been eradicated!</p>
                     <p id="data"></p>
                     <p>You can restart the simulation with different settings.</p>
@@ -220,7 +219,7 @@
                 <section class="infopanel" id="infopanel5">
                     <h2>This bug is virulent!</h2> 
                     <p>Everyone in the whole population is sick!</p>
-                    <p>You can continue the simualtion and see if some members of the community get over this bug, or if they die. You could change the settings for the simulation or restart it entirely.</p>
+                    <p>You can continue the simulation and see if some members of the community get over this bug, or if they die. You could change the settings for the simulation or restart it entirely.</p>
                     <button class="panelbtn">Continue Simulation</button>
                     <button class="restart">Start Over</button>
                 </section>
@@ -233,7 +232,7 @@
                         </header>
                 
                         <h3>What's a Time Interval?</h3> 
-                        <p>The simulation happens within time intervals. You can think of each interval as ~ a week of time. During that time, each healthy member of the population that is to the left, right, above or below an infected individual is checked and has a 10% chance of becoming infected.</p>
+                        <p>The simulation happens within time intervals. You can think of each interval as ~ a week of time. During that time, each healthy member of the population that is to the left, right, above or below an infected individual is checked and has a <span class="transmission-value">10</span>% chance of becoming infected.</p>
                 
                         <h3>What the What?</h3> 
                         <p>In case it’s not obvious what the different elements mean, here is a key:</p>
@@ -260,7 +259,6 @@
                         <p>This is the last of the info screens. The simulation will continue until everyone in the population is dead or the infection has been completely wiped out. Enjoy!</p>
                         
                         <p><a href="mailto:&#098;&#105;&#108;&#108;&#064;&#109;&#101;&#097;&#100;&#100;&#101;&#115;&#105;&#103;&#110;&#046;&#110;&#101;&#116;">Reach out</a> if you have comments, questions or suggestions.<br>&mdash; Bill Mead</p>
-                        </p>
                         <button class="continue">Continue the Simulation</button>
                     </article>
                 </section>
@@ -285,7 +283,7 @@
                                         <div inverse-right style="width:90%;"></div>
                                         <span thumb style="left:10%;"></span>
                                         <div sign style="left:10%;">
-                                            <span id="value">10</span>
+                                            <span class="value">10</span>
                                         </div>
                                     </div>
                                     <input type="range" value="10" max="95" min="1" step="1" id="new-transmission">
@@ -300,10 +298,10 @@
                                         <span thumb style="left:10%;"></span>
                                         <span thumb style="left:98%;"></span>
                                         <div sign style="left:10%;">
-                                            <span id="value">10</span>
+                                            <span class="value">10</span>
                                         </div>
                                         <div sign style="left:98%;">
-                                            <span id="value">2</span>
+                                            <span class="value">2</span>
                                         </div>
                                     </div>
                                     <input type="range" value="10" max="100" min="1" step="1" id="new-survive">
@@ -317,7 +315,7 @@
                                         <div inverse-right style="width:60%;"></div>
                                         <span thumb style="left:40%;"></span>
                                         <div sign style="left:40%;">
-                                            <span id="value">2</span>
+                                            <span class="value">2</span>
                                         </div>
                                     </div>
                                     <input type="range" value="40" max="100" min="0" step="20" id="new-duration">
@@ -325,20 +323,20 @@
                             </section>
 
                             <section>
-                                <h3>Simualtion Speed</h3>
+                                <h3>Simulation Speed</h3>
                                 <div slider id="new-simulation-speed">
                                     <div>
                                         <div fill-left style="width:80%;"></div>
                                         <div inverse-right style="width:20%;"></div>
                                         <span thumb style="left:80%;"></span>
                                         <div sign style="left:80%;">
-                                            <span id="value">4</span>
+                                            <span class="value">4</span>
                                         </div>
                                     </div>
                                     <input type="range" value="80" max="100" min="0" step="20" id="new-speed">
                                 </div>     
                             </section>
-                            <button type="submit" id="update-settings" class="continue">Update the Settings</button>
+                            <button type="submit" class="continue">Update the Settings</button>
                         </form>
                     </article>
                 </section>

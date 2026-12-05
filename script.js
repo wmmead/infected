@@ -153,7 +153,7 @@
 
     function startInterval(){
         messageContainer.innerHTML = `<p class="blink">Time Interval #${timeInterval}</p>`;
-        messageContainer.innerHTML +='<div id="percentage-container"><div id="percentage-bar">';
+        messageContainer.innerHTML +='<div id="percentage-container"><div id="percentage-bar"></div></div>';
         intInfected = [...infected];
         levelTotal = intInfected.length;
         setTimeout(function(){
@@ -543,7 +543,7 @@
     function rightHandle(input, mode){
         input.value=Math.max(input.value,input.parentNode.childNodes[3].value-(-1));
         var value=(100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.value)-(100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.min);
-        var inverse = Math.round((100-value));
+        var inverse = 100 - parseInt(input.value);
         var children = input.parentNode.childNodes[1].childNodes;
         children[3].style.width=(100-value)+'%';
         children[5].style.right=(100-value)+'%';
@@ -560,7 +560,7 @@
     function rightHandle2(){
         this.value=Math.max(this.value,this.parentNode.childNodes[3].value-(-1));
         var value=(100/(parseInt(this.max)-parseInt(this.min)))*parseInt(this.value)-(100/(parseInt(this.max)-parseInt(this.min)))*parseInt(this.min);
-        var inverse = Math.round((100-value));
+        var inverse = 100 - parseInt(this.value);
         var children = this.parentNode.childNodes[1].childNodes;
         children[3].style.width=(100-value)+'%';
         children[5].style.right=(100-value)+'%';
@@ -572,7 +572,8 @@
     function oneHandle(input, scale){
         input.value = Math.min(input.value,input.parentNode.childNodes[3].value);
         var value = (100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.value)-(100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.min);
-        var scaledValue = Math.round(value/scale);
+        // show the setting itself, not the thumb's position (they differ when min isn't 0)
+        var scaledValue = Math.round(input.value/scale);
         var children = input.parentNode.childNodes[1].childNodes;
         children[1].style.width=value+'%';
         children[3].style.width=(100-value)+'%';
@@ -598,6 +599,7 @@
         lowMarker = parseInt(infectionLowEnd.value);
         highMarker = parseInt(infectionHighEnd.value);
         transmissionMarker = parseInt(transmission.value);
+        showTransmissionRate();
         survivalMarker = parseInt(survive.value);
         deathMarker = parseInt(die.value);
         illnessDuration = (parseInt(duration.value)/20) + 1;
@@ -611,6 +613,7 @@
     updateSettings.addEventListener('submit', function(e){
         e.preventDefault();
         transmissionMarker = parseInt(newTransmission.value);
+        showTransmissionRate();
         survivalMarker = parseInt(newSurvive.value);
         deathMarker = parseInt(newDie.value);
         illnessDuration = (parseInt(newDuration.value)/20) + 1;
@@ -625,6 +628,13 @@
 
     /***-------Helper functions------***/
 
+    // keeps the info panel's transmission percentage in step with the settings
+    function showTransmissionRate(){
+        document.querySelectorAll('.transmission-value').forEach(function(span){
+            span.textContent = transmissionMarker;
+        });
+    }
+
     function getRandomInt(min, max) {
         return Math.floor(Math.random() * (max - min + 1)) + min;
     }
@@ -637,7 +647,7 @@
             <div inverse-right style="width:${100-transmissionMarker}%;"></div>
             <span thumb style="left:${transmissionMarker}%;"></span>
             <div sign style="left:${transmissionMarker}%;">
-                <span id="value">${transmissionMarker}</span>
+                <span class="value">${transmissionMarker}</span>
             </div>
         </div>
         <input type="range" value="${transmissionMarker}" max="95" min="1" step="1" id="new-transmission"> `;
@@ -653,10 +663,10 @@
             <span thumb style="left:${survivalMarker}%;"></span>
             <span thumb style="left:${deathMarker}%"></span>
             <div sign style="left:${survivalMarker}%;">
-                <span id="value">${survivalMarker}</span>
+                <span class="value">${survivalMarker}</span>
             </div>
             <div sign style="left:${deathMarker}%;">
-                <span id="value">${100-deathMarker}</span>
+                <span class="value">${100-deathMarker}</span>
             </div>
         </div>
         <input type="range" value="${survivalMarker}" max="100" min="1" step="1" id="new-survive">
@@ -672,7 +682,7 @@
             <div inverse-right style="width:${100-illnessFormValue}%;"></div>
             <span thumb style="left:${illnessFormValue}%;"></span>
             <div sign style="left:${illnessFormValue}%;">
-                <span id="value">${illnessDuration-1}</span>
+                <span class="value">${illnessDuration-1}</span>
             </div>
         </div>
         <input type="range" value="${illnessFormValue}" max="100" min="0" step="20" id="new-duration">`;
@@ -696,7 +706,7 @@
             <div inverse-right style="width:${100-speedVal}%;"></div>
             <span thumb style="left:${speedVal}%;"></span>
             <div sign style="left:${speedVal}%;">
-                <span id="value">${speedVal/20}</span>
+                <span class="value">${speedVal/20}</span>
             </div>
         </div>
         <input type="range" value="${speedVal}" max="100" min="0" step="20" id="new-speed">`;
