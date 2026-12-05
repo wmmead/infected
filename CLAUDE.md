@@ -1,0 +1,145 @@
+# Infected!
+
+An interactive infection simulation Bill Mead built over a couple of weeks in 2021,
+during the COVID-19 pandemic, before travelling to the east coast. Each person is a
+radio button in a grid: checked = infected, disabled = dead. Infected people try to
+infect their neighbours above, below, left and right each time interval, then recover,
+die or stay sick according to the settings.
+
+- **Repo:** github.com/wmmead/infected (remote uses the SSH alias `github-wmmead`)
+- **Local:** /Users/wmmead/Desktop/infected
+
+## Ground rules
+
+- **Plain vanilla HTML, CSS and JavaScript.** No frameworks, libraries, build step or
+  package manager. The only external files are normalize.css and the IBM Plex Mono font.
+- Files: `index.html`, `styles.css`, `script.js` (one IIFE, `"use strict"`), `images/`.
+- To run it: open `index.html`, or serve the folder
+  (`python3 -m http.server 8765`) and test in the browser pane. A small viewport
+  (about 340×260) gives a population of about 75, so whole runs finish in a minute or two.
+- Commit or push only when Bill asks. Commit messages: short summary line, bullet
+  details, `Co-Authored-By` trailer.
+- **After every change, add an entry to the change log below**, and add anything worth
+  teaching to the learnings section.
+
+## How the simulation works
+
+- `createRadioBtnRow()` fills the stage row by row; IDs are `r<row>p<position>`.
+- Settings panel (`#infopanel1`) → `initialInfection()` → `startInterval()` →
+  `transmitInfection()` walks a copy of the infected list (`intInfected`), checking each
+  person's four neighbours (`neighborOf()`, `surroundingItem()`), then
+  `processThisItem()` rolls recover / die / stay sick once the person has been sick for
+  `illnessDuration` intervals.
+- State lives in arrays (`population`, `healthy`, `infected`, `died`), the `sick` map
+  (intervals sick per ID) and the radio buttons themselves. Timing is chains of
+  `setTimeout` scaled by `speed`.
+- End screens: `#infopanel4` everyone died, `#infopanel3` eradicated, `#infopanel5`
+  everyone still alive is sick (shown once).
+- The ⚙ settings panel (`#infopanel7`) changes settings mid-run; its sliders are rebuilt
+  from template functions each time it opens.
+
+## Ideas not done yet
+
+From the December 2026 review, roughly in order:
+
+1. Typos ("Simualtion", "Intially", "indidual", "anda", "Horray", "it's neighbors",
+   "X percentage of the population"), duplicate IDs (`send`, `value`,
+   `update-settings`), the info text that always says "10%".
+2. Accessibility: icons as `<button>`s, `<dialog>` for the panels, hide the grid from
+   screen readers and announce counts in a live region, `prefers-reduced-motion`.
+3. Separate the model from the view: a grid of plain objects plus one `render()`;
+   `async`/`await` with a `sleep()` helper instead of nested timeouts; a Pause/Step button.
+4. Rebuild the sliders with one reusable function and CSS custom properties (they find
+   their parts by `childNodes` index now).
+5. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
+   envelopes, one pentatonic scale, at most one sound per event type per step, optional
+   drone tied to the infected share. The mute button is already in the HTML.
+6. Features: a canvas line chart of healthy / infected / recovered / dead per interval,
+   an immunity setting, settings saved in `localStorage` and the URL, recompute the grid
+   on resize, restart without reloading, cap the ticker's length.
+
+## Change log
+
+Newest first.
+
+### 2026-12-04: Bug fixes (commit 2a3bfb2)
+
+- Recover / die / stay sick is now rolled for each sick person. `healOrDie` was only set
+  when the roll hit either end, so the last result carried over and nobody stayed sick.
+- The neighbour check now looks below and right (it rebuilt `targetId` only for above
+  and left, so it checked those twice).
+- End screens: "everyone died" is checked before "no one infected"; "everyone sick"
+  compares with the living population, not the original one.
+- `splice()` results (one-item arrays) are no longer pushed into `healthy` / `died`;
+  reinfecting someone who recovered no longer removes the last person from `healthy`.
+- Transmission and survival chances were 1% high (`<=` against a 0–99 roll).
+- Healthy is decided by state (`isHealthy()`), not by counting HTML attributes.
+- People healed by a click mid-interval are skipped; delayed colour changes check the
+  state first.
+- Settings panel survival / death labels update on the first input.
+- At least one person is infected at the start.
+
+### 2026-12-04: Into git (commit efd2139)
+
+- The 2021 code as it was, plus `.gitignore`.
+
+### 2021: Original version
+
+- Built in about two weeks. An audio feature was tried and taken out because it
+  sounded bad (likely one sound per event, overlapping, with no envelopes).
+
+## Learnings for teaching
+
+Bugs and patterns from this project that make good examples for Bill's interactive
+design courses. Each is real, small and easy to show in the before/after diffs.
+
+### JavaScript
+
+- **Stale variables from copy and paste.** `checkForHealthyNeighbors()` changed `offset`
+  but reused `targetId`, so "below" checked above again. The code looked right and
+  mostly worked. Lesson: when four blocks differ by one value, use a lookup table
+  (`neighborOf()`) instead of copies.
+- **State that leaks between loop passes.** `healOrDie` lived outside the loop and was
+  only set in two of three cases. Lesson: give every case a value (`else`), and declare
+  variables in the narrowest place.
+- **Know what a method returns.** `array.splice(i, 1)` returns an *array*, so
+  `healthy.push(removed)` pushed `['r3p7']`. It still "worked" as an object key (arrays
+  turn into strings), which hid the bug. And `splice(-1, 1)` after a failed `indexOf`
+  silently removes the last item.
+- **Off-by-one with random numbers.** `Math.floor(Math.random()*100)` is 0–99, so
+  `chance <= 10` is 11 values, 11%. Use `<` to get exactly n%.
+- **Order of conditions.** When everyone dies, no one is infected either, so the
+  "eradicated" check won before "everyone died". Check the most specific case first.
+- **Fragile checks.** Counting `attributes.length < 3` to mean "healthy" breaks as soon
+  as any attribute is added. Ask the data, not the markup.
+- **Timers and race conditions.** A delayed `setTimeout` can undo a newer change (someone
+  reinfected before their "recovered" colour clears). Check state when the timer fires.
+  Nested timeouts are a good lead-in to promises and `async`/`await`.
+- **The DOM as the database.** Keeping state in radio buttons is a delightful hack and a
+  clear way to show why apps separate model from view.
+
+### HTML and CSS
+
+- **Using form controls as art.** Radio buttons as a population is a memorable example of
+  turning everyday UI elements into a visualization.
+- **Duplicate IDs** (`id="value"` repeated) are invalid and make `querySelector` return the
+  wrong element.
+- **`childNodes` counts whitespace.** The sliders find their parts by `childNodes[11]`;
+  reformatting the HTML breaks them. Compare `children`, classes, or custom properties.
+- **Custom sliders** layered over transparent `<input type="range">` elements: a good
+  study of how far you can restyle native controls, and what accessibility you lose.
+- **Accessibility audit material:** clickable `<img>` icons, about 1,000 radio buttons read
+  aloud as "radio, on", blinking text, panels that aren't dialogs.
+
+### Process and design
+
+- **Small projects for big feelings.** Built to cope with anxiety about the pandemic and
+  travel: a good story for students about making things to understand the world.
+- **Simulations make assumptions visible.** Every slider is an assumption (transmission,
+  recovery, duration); changing them and watching the outcome is the lesson.
+- **Testing randomness.** Use extreme settings (95% transmission, 50% death, tiny grid) to
+  reach rare outcomes quickly, as was done to test the end screens.
+- **Revisiting old code.** Five years later the bugs are easy to see: a case for code
+  review, version control from the start and small commits.
+- **Sound design** (once built): why naive audio sounds bad (overlap, clicks, clashing
+  pitches) and how envelopes, a shared scale and limiting how many sounds play fix it.
