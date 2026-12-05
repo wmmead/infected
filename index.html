@@ -14,19 +14,20 @@
 <body>
     <main>
         <section id="sidepanel" class="closed-panel">
-            <nav id="mobilenav"><img src="images/chevron-circle-right-solid.svg" alt="arrow" class="point-right"></nav>
+            <nav id="mobilenav"><button type="button" id="nav-toggle" aria-label="Side panel" aria-expanded="false" aria-controls="sidepanel"><img src="images/chevron-circle-right-solid.svg" alt="" class="point-right"></button></nav>
             <h1 class="closed-heading">Infected!</h1>
             <div class="info">
                 <div id="basic">
                     <p>A fun, interactive data visualization of infection inspired by the COVID-19 pandemic.</p>
                     <div id="controls">
-                        <img src="images/cog-solid.svg" id="cog" alt="settings">
-                        <img src="images/volume-mute-solid.svg" id="audio-setting" class="muted" alt="audio muted">
-                        <img src="images/info-circle-solid.svg" id="info-btn" alt="info about the simulation">
+                        <button type="button" id="cog" class="icon-btn" aria-label="Settings"><img src="images/cog-solid.svg" alt=""></button>
+                        <!-- hidden until the sound feature is built -->
+                        <button type="button" id="audio-setting" class="icon-btn muted" aria-label="Sound" aria-pressed="false" hidden><img src="images/volume-mute-solid.svg" alt=""></button>
+                        <button type="button" id="info-btn" class="icon-btn" aria-label="About the simulation"><img src="images/info-circle-solid.svg" alt=""></button>
                     </div>
                 </div>
 
-                <div id="messages">
+                <div id="messages" role="status">
                     <p>A message can go in here.</p>
                 </div>
 
@@ -44,15 +45,15 @@
 
         </section>
         <div id="world">
-            <form id="theform">
+            <form id="theform" aria-label="Population: click someone to infect or heal them">
                 <span class="rb"><input type="radio"></span>
             </form>
             <div id="overlay" class="frosted showing">
-                <section class="infopanel" id="infopanel1">
+                <dialog class="infopanel" id="infopanel1" aria-labelledby="infopanel1-title">
                     <article>
                         <header class="article-header">
-                            <img src="images/cog-solid.svg" alt="settings icon">
-                            <h2>Infected Settings</h2>
+                            <img src="images/cog-solid.svg" alt="">
+                            <h2 id="infopanel1-title">Infected Settings</h2>
                         </header>	
                 
                         <form id="settings">
@@ -79,8 +80,8 @@
                                             <span class="value">10</span>
                                         </div>
                                     </div>
-                                    <input type="range" tabindex="0" value="1" max="95" min="1" step="1" id="infection-low-end">
-                                    <input type="range" tabindex="1" value="10" max="95" min="1" step="1" id="infection-high-end">
+                                    <input type="range" value="1" max="95" min="1" step="1" id="infection-low-end" aria-label="Lowest share initially sick, percent">
+                                    <input type="range" value="10" max="95" min="1" step="1" id="infection-high-end" aria-label="Highest share initially sick, percent">
                                 </div>     
                             </section>
                 
@@ -96,7 +97,7 @@
                                             <span class="value">10</span>
                                         </div>
                                     </div>
-                                    <input type="range" tabindex="2" value="10" max="95" min="1" step="1" id="transmission">
+                                    <input type="range" value="10" max="95" min="1" step="1" id="transmission" aria-label="Transmission rate, percent">
                                 </div>     
                             </section>
                 
@@ -118,8 +119,8 @@
                                             <span class="value">2</span>
                                         </div>
                                     </div>
-                                    <input type="range" tabindex="3" value="10" max="100" min="1" step="1" id="survive">
-                                    <input type="range" tabindex="4" value="98" max="100" min="1" step="1" id="die">
+                                    <input type="range" value="10" max="100" min="1" step="1" id="survive" aria-label="Chance of recovering, percent">
+                                    <input type="range" value="98" max="100" min="1" step="1" id="die" aria-label="Chance of dying">
                                 </div>     
                             </section>
                             
@@ -135,7 +136,7 @@
                                             <span class="value">2</span>
                                         </div>
                                     </div>
-                                    <input type="range" tabindex="5" value="40" max="100" min="0" step="20" id="duration">
+                                    <input type="range" value="40" max="100" min="0" step="20" id="duration" aria-label="Minimum illness duration">
                                 </div>     
                             </section>
 
@@ -151,7 +152,7 @@
                                             <span class="value">4</span>
                                         </div>
                                     </div>
-                                    <input type="range" tabindex="6" value="80" max="100" min="0" step="20" id="speed">
+                                    <input type="range" value="80" max="100" min="0" step="20" id="speed" aria-label="Simulation speed">
                                 </div>     
                             </section>
                             <button type="submit" class="continue">Change Settings</button>
@@ -159,7 +160,7 @@
                     </article>
                     <article id="infected-info">
                         <header class="article-header">
-                            <img src="images/info-circle-solid.svg" alt="info icon">
+                            <img src="images/info-circle-solid.svg" alt="">
                             <h2>Infected Information</h2>
                         </header>
                 
@@ -169,19 +170,19 @@
                         <h3>What the What?</h3> 
                         <p>In case it’s not obvious what the different elements mean, here is a key:</p>
                         <figure class="key">
-                            <img src="images/healthy.png" alt="healthy">
+                            <img src="images/healthy.png" alt="">
                             <p>Healthy</p>
-                            <img src="images/current.png" alt="current">
+                            <img src="images/current.png" alt="">
                             <p>Current individual</p>
-                            <img src="images/sick.png" alt="sick">
+                            <img src="images/sick.png" alt="">
                             <p>Sick</p>
-                            <img src="images/checking.png" alt="checking">
+                            <img src="images/checking.png" alt="">
                             <p>Checking for infection</p>
-                            <img src="images/infected.png" alt="infected">
+                            <img src="images/infected.png" alt="">
                             <p>Infected</p>
-                            <img src="images/survived.png" alt="survived">
+                            <img src="images/survived.png" alt="">
                             <p>Recovering from infection</p>
-                            <img src="images/dead.png" alt="dead">
+                            <img src="images/dead.png" alt="">
                             <p>Dead &#128128;</p>
                         </figure>
                 
@@ -192,43 +193,43 @@
                         
                         <p><a href="mailto:&#098;&#105;&#108;&#108;&#064;&#109;&#101;&#097;&#100;&#100;&#101;&#115;&#105;&#103;&#110;&#046;&#110;&#101;&#116;">Reach out</a> if you have comments, questions or suggestions.<br>&mdash; Bill Mead</p>
                     </article>
-                </section>
+                </dialog>
 
-                <section class="infopanel" id="infopanel2">
-                    <h2>Oh Noos!</h2> 
+                <dialog class="infopanel" id="infopanel2" aria-labelledby="infopanel2-title">
+                    <h2 id="infopanel2-title">Oh Noos!</h2> 
                     <p><span id="percentage"></span>% of the population became infected!</p>
 
-                    <button class="panelbtn">Continue</button>
-                </section>
+                    <button class="panelbtn" autofocus>Continue</button>
+                </dialog>
 
-                <section class="infopanel" id="infopanel3">
-                    <h2>Hooray!</h2> 
+                <dialog class="infopanel" id="infopanel3" aria-labelledby="infopanel3-title">
+                    <h2 id="infopanel3-title">Hooray!</h2> 
                     <p>The infection has been eradicated!</p>
                     <p id="data"></p>
                     <p>You can restart the simulation with different settings.</p>
-                    <button class="restart">Start Over</button>
-                </section>
+                    <button class="restart" autofocus>Start Over</button>
+                </dialog>
 
-                <section class="infopanel" id="infopanel4">
-                    <h2>Oh Snap!</h2> 
+                <dialog class="infopanel" id="infopanel4" aria-labelledby="infopanel4-title">
+                    <h2 id="infopanel4-title">Oh Snap!</h2> 
                     <p>Everyone died! That is one virulent infection!</p>
                     <p>You can restart the simulation with different settings.</p>
-                    <button class="restart">Start Over</button>
-                </section>
+                    <button class="restart" autofocus>Start Over</button>
+                </dialog>
 
-                <section class="infopanel" id="infopanel5">
-                    <h2>This bug is virulent!</h2> 
+                <dialog class="infopanel" id="infopanel5" aria-labelledby="infopanel5-title">
+                    <h2 id="infopanel5-title">This bug is virulent!</h2> 
                     <p>Everyone in the whole population is sick!</p>
                     <p>You can continue the simulation and see if some members of the community get over this bug, or if they die. You could change the settings for the simulation or restart it entirely.</p>
-                    <button class="panelbtn">Continue Simulation</button>
+                    <button class="panelbtn" autofocus>Continue Simulation</button>
                     <button class="restart">Start Over</button>
-                </section>
+                </dialog>
 
-                <section class="infopanel" id="infopanel6">
+                <dialog class="infopanel" id="infopanel6" aria-labelledby="infopanel6-title">
                     <article id="infected-info2">
                         <header class="article-header">
-                            <img src="images/info-circle-solid.svg" alt="info icon">
-                            <h2>Infected Information</h2>
+                            <img src="images/info-circle-solid.svg" alt="">
+                            <h2 id="infopanel6-title" tabindex="-1" autofocus>Infected Information</h2>
                         </header>
                 
                         <h3>What's a Time Interval?</h3> 
@@ -237,19 +238,19 @@
                         <h3>What the What?</h3> 
                         <p>In case it’s not obvious what the different elements mean, here is a key:</p>
                         <figure class="key">
-                            <img src="images/healthy.png" alt="healthy">
+                            <img src="images/healthy.png" alt="">
                             <p>Healthy</p>
-                            <img src="images/current.png" alt="current">
+                            <img src="images/current.png" alt="">
                             <p>Current individual</p>
-                            <img src="images/sick.png" alt="sick">
+                            <img src="images/sick.png" alt="">
                             <p>Sick</p>
-                            <img src="images/checking.png" alt="checking">
+                            <img src="images/checking.png" alt="">
                             <p>Checking for infection</p>
-                            <img src="images/infected.png" alt="infected">
+                            <img src="images/infected.png" alt="">
                             <p>Infected</p>
-                            <img src="images/survived.png" alt="survived">
+                            <img src="images/survived.png" alt="">
                             <p>Recovering from infection</p>
-                            <img src="images/dead.png" alt="dead">
+                            <img src="images/dead.png" alt="">
                             <p>Dead &#128128;</p>
                         </figure>
                 
@@ -261,12 +262,12 @@
                         <p><a href="mailto:&#098;&#105;&#108;&#108;&#064;&#109;&#101;&#097;&#100;&#100;&#101;&#115;&#105;&#103;&#110;&#046;&#110;&#101;&#116;">Reach out</a> if you have comments, questions or suggestions.<br>&mdash; Bill Mead</p>
                         <button class="continue">Continue the Simulation</button>
                     </article>
-                </section>
-                <section class="infopanel" id="infopanel7">
+                </dialog>
+                <dialog class="infopanel" id="infopanel7" aria-labelledby="infopanel7-title">
                     <article>
                         <header class="article-header">
-                            <img src="images/cog-solid.svg" alt="settings icon">
-                            <h2>Infected Settings</h2>
+                            <img src="images/cog-solid.svg" alt="">
+                            <h2 id="infopanel7-title">Infected Settings</h2>
                         </header>	
                 
                         <form id="update-settings">
@@ -286,7 +287,7 @@
                                             <span class="value">10</span>
                                         </div>
                                     </div>
-                                    <input type="range" value="10" max="95" min="1" step="1" id="new-transmission">
+                                    <input type="range" value="10" max="95" min="1" step="1" id="new-transmission" aria-label="Transmission rate, percent">
                                 </div>     
 
                                 <h3>Survival / Death Rate</h3>
@@ -304,8 +305,8 @@
                                             <span class="value">2</span>
                                         </div>
                                     </div>
-                                    <input type="range" value="10" max="100" min="1" step="1" id="new-survive">
-                                    <input type="range" value="98" max="100" min="1" step="1" id="new-die">
+                                    <input type="range" value="10" max="100" min="1" step="1" id="new-survive" aria-label="Chance of recovering, percent">
+                                    <input type="range" value="98" max="100" min="1" step="1" id="new-die" aria-label="Chance of dying">
                                 </div>     
 
                                 <h3>Minimum Illness Duration</h3>
@@ -318,7 +319,7 @@
                                             <span class="value">2</span>
                                         </div>
                                     </div>
-                                    <input type="range" value="40" max="100" min="0" step="20" id="new-duration">
+                                    <input type="range" value="40" max="100" min="0" step="20" id="new-duration" aria-label="Minimum illness duration">
                                 </div>     
                             </section>
 
@@ -333,18 +334,18 @@
                                             <span class="value">4</span>
                                         </div>
                                     </div>
-                                    <input type="range" value="80" max="100" min="0" step="20" id="new-speed">
+                                    <input type="range" value="80" max="100" min="0" step="20" id="new-speed" aria-label="Simulation speed">
                                 </div>     
                             </section>
                             <button type="submit" class="continue">Update the Settings</button>
                         </form>
                     </article>
-                </section>
+                </dialog>
             </div> <!-- End overlay div -->
         </div> <!-- End world div -->
     </main>
     <footer>
-        <div id="ticker"><div></div></div>
+        <div id="ticker" aria-hidden="true"><div></div></div>
     </footer>
     <script src="script.js"></script>
 </body>

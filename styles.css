@@ -66,9 +66,27 @@ p { line-height: 1.5em; }
     justify-content: center;
 }
 
-#controls img {
-    width: 50px;
+.icon-btn {
+    background: none;
+    border: 0;
     padding: 10px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.icon-btn img {
+    display: block;
+    width: 30px;
+}
+
+.icon-btn:hover { background-color: rgba(255, 255, 255, .5); }
+
+/* keyboard focus: one style for all buttons, links and the grid */
+button:focus-visible,
+a:focus-visible,
+.rb:has(input:focus-visible) {
+    outline: 3px solid #1F0322;
+    outline-offset: 2px;
 }
 
 
@@ -82,7 +100,7 @@ input[type='radio'] {
     height:16px;
     border:1px solid black;
     border-radius:50%;
-    outline:none;
+    outline:none; /* focus is shown on the surrounding .rb instead */
     margin:0;
     padding: 0;
     margin-left: -1px;
@@ -128,12 +146,21 @@ input[type='radio'] {
     left: 0px;
 }
 
-nav img {
-    width: 20px;
+nav button {
     position: absolute;
-    top: 20px;
-    right:5px;
+    top: 16px;
+    right: 1px;
     z-index: 1;
+    padding: 4px;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+nav img {
+    display: block;
+    width: 20px;
 }
 
 .point-left{
@@ -248,12 +275,12 @@ footer div{
 }
 
 #ticker div span.survived {
-    color:forestgreen;
+    color: #1b6e1b; /* forestgreen was 3.8:1 */
     font-weight: 300;
 }
 
 #ticker div span.died {
-    color:red;
+    color: #b00000; /* red was 3.5:1 */
     font-weight: 300;
 }
 
@@ -261,7 +288,7 @@ footer div{
 .blink {
     animation: blinker 1s linear infinite;
     font-size: 1.5em;
-    color: red;
+    color: #c00000; /* plain red was 3.0:1 on the side panel */
 }
 
 @keyframes blinker {
@@ -280,19 +307,23 @@ footer div{
 .infopanel {
     font-family: 'IBM Plex Mono', monospace;
     font-weight: 300;
-    display: none;
+    color: #000;
     background-color: #fff;
     width: 80%;
     max-height: 70vh;
     overflow-y: scroll;
     padding: 20px;
+    border: 0;
     border-radius: 10px;
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
     box-shadow: 0px 0px 14px 0px rgba(0,0,0,0.5);
 }
+
+.infopanel[open] { display: block; }
+
+.infopanel::backdrop { background: transparent; }
+
+/* a long panel opens with focus on its heading, so it starts at the top; no ring needed there */
+.infopanel h2[tabindex="-1"]:focus { outline: none; }
 
 .btn-container{ 
     display: flex;
@@ -528,7 +559,7 @@ div[slider] > input[type=range]::-ms-tooltip {
     margin-left: -11px;
     top: -39px;
     z-index:3;
-    background-color: rgb(92, 149, 175);
+    background-color: #2f6b86; /* was 3.3:1 with white */
     color: #fff;
     width: 28px;
     height: 28px;
@@ -550,7 +581,7 @@ div[slider] > input[type=range]::-ms-tooltip {
     border-right: 14px solid transparent;
     border-top-width: 16px;
     border-top-style: solid;
-    border-top-color: rgb(92, 149, 175);
+    border-top-color: #2f6b86;
 }
   
 [slider] > div > [sign] > span {
@@ -559,8 +590,15 @@ div[slider] > input[type=range]::-ms-tooltip {
     line-height: 28px;
 }
   
-[slider]:hover > div > [sign] {
+[slider]:hover > div > [sign],
+[slider]:focus-within > div > [sign] {
     opacity: 1;
+}
+
+[slider]:has(> input:first-of-type:focus-visible) > div > [thumb]:first-of-type,
+[slider]:has(> input:last-of-type:focus-visible) > div > [thumb]:last-of-type {
+    outline: 3px solid #1F0322;
+    outline-offset: 2px;
 }
 
 
@@ -607,4 +645,16 @@ div[slider] > input[type=range]::-ms-tooltip {
         width: 60%;
         max-width: 600px;
     }
+}
+
+/**** ------ Reduced motion ----- ****/
+@media (prefers-reduced-motion: reduce) {
+    .blink { animation: none; }
+
+    .fade-in,
+    .fade-out { animation-duration: 1ms; }
+
+    #sidepanel,
+    .point-left,
+    .point-right { transition: none; }
 }

@@ -35,6 +35,13 @@ die or stay sick according to the settings.
   `setTimeout` scaled by `speed`.
 - End screens: `#infopanel4` everyone died, `#infopanel3` eradicated, `#infopanel5`
   everyone still alive is sick (shown once).
+- Panels are modal `<dialog>`s opened with `showPanel()` and closed with `hidePanels()`;
+  `#overlay` still draws the frosted background. Esc closes only the info (6) and
+  settings (7) panels; the others need a choice.
+- Keyboard: the grid is one tab stop (roving `tabindex`), arrow keys move, Space
+  infects or heals. Sliders get `aria-valuetext` from `describeSliderValue()`.
+- The browser pane follows the app's dark theme and darkens this page; test with
+  its color scheme set to light.
 - The ⚙ settings panel (`#infopanel7`) changes settings mid-run; its sliders are rebuilt
   from template functions each time it opens.
 
@@ -42,22 +49,40 @@ die or stay sick according to the settings.
 
 From the December 2026 review, roughly in order:
 
-1. Accessibility: icons as `<button>`s, `<dialog>` for the panels, hide the grid from
-   screen readers and announce counts in a live region, `prefers-reduced-motion`.
-2. Separate the model from the view: a grid of plain objects plus one `render()`;
+1. Separate the model from the view: a grid of plain objects plus one `render()`;
    `async`/`await` with a `sleep()` helper instead of nested timeouts; a Pause/Step button.
-3. Rebuild the sliders with one reusable function and CSS custom properties (they find
+2. Rebuild the sliders with one reusable function and CSS custom properties (they find
    their parts by `childNodes` index now).
-4. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
+3. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
    envelopes, one pentatonic scale, at most one sound per event type per step, optional
-   drone tied to the infected share. The mute button is already in the HTML.
-5. Features: a canvas line chart of healthy / infected / recovered / dead per interval,
+   drone tied to the infected share. The sound button is in the HTML with `hidden`:
+   remove that and keep `aria-pressed` in step when it works.
+4. Features: a canvas line chart of healthy / infected / recovered / dead per interval,
    an immunity setting, settings saved in `localStorage` and the URL, recompute the grid
    on resize, restart without reloading, cap the ticker's length.
 
 ## Change log
 
 Newest first.
+
+### 2026-12-04: Accessibility
+
+- The settings, info and menu icons are `<button>`s with names (`aria-label`); the
+  sound button is hidden until it does something. Decorative images have `alt=""`.
+- Panels are modal `<dialog>`s, named by their headings: focus moves in and returns,
+  the page behind can't be reached, Esc closes the info and settings panels. The main
+  button (or, on the long About panel, the heading) gets focus first.
+- The grid: one tab stop, arrow keys move, Space infects or heals, each person is named
+  "Row 3, person 7". The ticker is hidden from screen readers; the message area is a
+  `role="status"` live region (time interval, initial infection).
+- Sliders: names, no positive `tabindex`, `aria-valuetext` where the raw number isn't the
+  meaning (death 98 → "2%", duration → "2 intervals", speed → "4 of 5"), visible focus
+  ring on the thumb and the value bubble on focus.
+- Narrow screens: the closed side panel is `inert`; the menu button has `aria-expanded`.
+- Visible focus on buttons, links and the grid. Contrast raised to AA for the blinking
+  message, the ticker's died/survived colours and the slider bubbles (headings in red
+  already pass as large text).
+- `prefers-reduced-motion`: no blinking, fades and slide-ins become instant.
 
 ### 2026-12-04: Typos and duplicate IDs
 
@@ -145,7 +170,23 @@ design courses. Each is real, small and easy to show in the before/after diffs.
 - **Custom sliders** layered over transparent `<input type="range">` elements: a good
   study of how far you can restyle native controls, and what accessibility you lose.
 - **Accessibility audit material:** clickable `<img>` icons, about 1,000 radio buttons read
-  aloud as "radio, on", blinking text, panels that aren't dialogs.
+  aloud as "radio, on", blinking text, panels that aren't dialogs. Compare the commits
+  before and after the accessibility change for a worked example of each fix.
+- **`<dialog>` does the hard parts.** `showModal()` gives focus management, an inert page
+  behind, Esc and return of focus for free; the work left is deciding where focus starts
+  (on a long panel, the heading, or the browser scrolls to the first button) and what
+  Esc should mean (here, nothing on panels that need a choice).
+- **Roving tabindex.** A grid of 1,000 controls should be one tab stop: `tabindex="0"` on
+  the current one, `-1` on the rest, arrow keys move it. A pattern students will meet in
+  toolbars, tabs and menus.
+- **Say what a number means.** `aria-valuetext` turns a slider's raw 98 into "2%". The same
+  problem as the slider bubble showing the wrong number, for screen reader users.
+- **Hiding off-screen content.** A panel slid off screen with `left: -270px` can still be
+  tabbed into; `inert` takes it out of reach.
+- **Positive `tabindex` values** (the sliders had 0–6) override the page order and are
+  almost always a mistake.
+- **Contrast with colour gradients.** Check text against the lightest and darkest part of a
+  gradient; plain `red` fails on the light cyan side panel but passes as a large heading.
 
 ### Process and design
 

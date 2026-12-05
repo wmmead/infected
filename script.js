@@ -3,7 +3,10 @@
 
     // DOM Elements
     const overlay = document.querySelector('#overlay');
-    const navBtn = document.querySelector('#mobilenav img');
+    const navBtn = document.querySelector('#nav-toggle');
+    const navArrow = document.querySelector('#nav-toggle img');
+    const panelInfo = document.querySelector('#sidepanel .info');
+    const narrowScreen = window.matchMedia('(max-width: 767px)');
     const panel = document.querySelector('#sidepanel');
     const heading = document.querySelector('#sidepanel h1');
     const messageContainer = document.querySelector('#messages');
@@ -93,7 +96,9 @@
                 radioId = `r${rowCounter}p${rowPos}`;
                 totalPopulation++;
                 population.push(radioId);
-                rowOfBtns += `<span class="rb"><input type="radio" id="${radioId}"></span>`;
+                // only the first person is in the tab order; arrow keys move around the grid
+                const tabStop = (rowCounter === 1 && rowPos === 1) ? '0' : '-1';
+                rowOfBtns += `<span class="rb"><input type="radio" id="${radioId}" tabindex="${tabStop}" aria-label="Row ${rowCounter}, person ${rowPos}"></span>`;
             }  
             formEl.innerHTML += rowOfBtns;
             popCounter.innerHTML = totalPopulation;
@@ -109,8 +114,7 @@
             // Starts the initial infection
             //initialInfection();
             setTimeout(function(){
-                overlay.className = "fade-in frosted";
-                document.querySelector('#infopanel1').className = "infopanel showing";
+                showPanel('#infopanel1');
             }, speed);
             
         }
@@ -140,9 +144,8 @@
             // shows the percentage of infected population
             if(panelNum === 2){
                 panelNum = 3;
-                overlay.className = "fade-in frosted";
                 document.querySelector('#percentage').innerHTML = percentage;
-                document.querySelector('#infopanel2').className = "infopanel showing";
+                showPanel('#infopanel2');
             } else {
                 // Starts the first interval which starts the infection
                 //setTimeout(startInterval, (2000));
@@ -204,23 +207,17 @@
             //Add check for ending condition here...
             // everyone dead is checked first: then no one is infected either
             if(deaths >= population.length){
-                const thisPanel = "#infopanel4";
-                overlay.className = "fade-in frosted";
-                document.querySelector(thisPanel).className = "infopanel showing";
+                showPanel('#infopanel4');
             }
             else if(numInfected <= 0){
-                const thisPanel = "#infopanel3";
-                overlay.className = "fade-in frosted";
                 const data = document.querySelector("#data");
                 data.innerHTML = `${deaths} or ${((deaths/population.length)*100).toFixed(3)}% of the population died`;
-                document.querySelector(thisPanel).className = "infopanel showing";
+                showPanel('#infopanel3');
             }
             // everyone still alive is sick (shown once; "Continue Simulation" carries on)
             else if(!shownAllSick && numInfected >= totalPopulation) {
                 shownAllSick = true;
-                const thisPanel = "#infopanel5";
-                overlay.className = "fade-in frosted";
-                document.querySelector(thisPanel).className = "infopanel showing";
+                showPanel('#infopanel5');
             }
             else {
                 setTimeout(startInterval, 1000);
@@ -404,14 +401,8 @@
 
     panelbtns.forEach(function(eachBtn){
         eachBtn.addEventListener('click', function(){
-            infoPanels.forEach(function(eachPanel){
-                eachPanel.className = 'infopanel';
-            });
-            overlay.className = "fade-out frosted";
+            hidePanels();
             setTimeout(startInterval, 500);
-            setTimeout(function(){
-                overlay.className = "opaque hidden";
-            }, 1200);
         });
     });
 
@@ -424,35 +415,82 @@
     });
 
     continueBtns.forEach(function(eachBtn){
-        eachBtn.addEventListener('click', function(){
-            infoPanels.forEach(function(eachPanel){
-                eachPanel.className = 'infopanel';
-            });
-            overlay.className = "fade-out frosted";
-            setTimeout(function(){
-                overlay.className = "opaque hidden";
-            }, 1200);
+        eachBtn.addEventListener('click', hidePanels);
+    });
+
+    // Panels are modal <dialog>s: focus moves into them, the page behind can't be reached,
+    // and focus returns to where it was when they close.
+    function showPanel(selector){
+        overlay.className = "fade-in frosted";
+        const dialog = document.querySelector(selector);
+        if(!dialog.open){
+            dialog.showModal();
+        }
+    }
+
+    function hidePanels(){
+        infoPanels.forEach(function(eachPanel){
+            if(eachPanel.open){
+                eachPanel.close();
+            }
+        });
+        overlay.className = "fade-out frosted";
+        setTimeout(function(){
+            overlay.className = "opaque hidden";
+        }, 1200);
+    }
+
+    // Esc closes the info and settings panels (without changing settings). The others need
+    // a choice (start, continue or restart), so Esc does nothing there.
+    infoPanels.forEach(function(eachPanel){
+        eachPanel.addEventListener('cancel', function(e){
+            e.preventDefault();
+            if(eachPanel.id === 'infopanel6' || eachPanel.id === 'infopanel7'){
+                hidePanels();
+            }
         });
     });
 
     navBtn.addEventListener('click', function(){
         if(panel.classList.contains('closed-panel')){
             panel.className = 'open-panel';
-            navBtn.className = 'point-left';
+            navArrow.className = 'point-left';
             heading.className = 'open-heading';
         } else {
             panel.className = 'closed-panel';
-            navBtn.className = 'point-right';
+            navArrow.className = 'point-right';
             heading.className = 'closed-heading';
+        }
+        updateSidePanelAccess();
+    });
+
+    // On narrow screens the closed side panel is off screen: keep keyboard focus out of it
+    function updateSidePanelAccess(){
+        const closed = panel.classList.contains('closed-panel');
+        navBtn.setAttribute('aria-expanded', closed ? 'false' : 'true');
+        panelInfo.inert = narrowScreen.matches && closed;
+    }
+    narrowScreen.addEventListener('change', updateSidePanelAccess);
+    updateSidePanelAccess();
+
+    // Arrow keys move around the grid; Space infects or heals (as a click does)
+    formEl.addEventListener('keydown', function(e){
+        const directions = { ArrowUp: 'above', ArrowDown: 'below', ArrowLeft: 'left', ArrowRight: 'right' };
+        const direction = directions[e.key];
+        if(!direction || e.target.type !== 'radio'){ return; }
+        e.preventDefault();
+        const next = neighborOf(e.target.id, direction);
+        if(next){
+            e.target.tabIndex = -1;
+            next.tabIndex = 0;
+            next.focus();
         }
     });
 
     /***-------These functions handle the settings------***/
 
     infoPanelBtn.addEventListener('click', function(){
-        const thisPanel = "#infopanel6";
-        overlay.className = "fade-in frosted";
-        document.querySelector(thisPanel).className = "infopanel showing";
+        showPanel('#infopanel6');
     });
 
     settingsBtn.addEventListener('click', function(){
@@ -467,10 +505,8 @@
         newDuration = document.querySelector('#new-duration');
         newSimSpeed = document.querySelector('#new-speed');
 
-        const thisPanel = "#infopanel7";
-        overlay.className = "fade-in frosted";
-
-        document.querySelector(thisPanel).className = "infopanel showing";
+        showPanel('#infopanel7');
+        document.querySelectorAll('#infopanel7 input[type="range"]').forEach(describeSliderValue);
         newTransmission.addEventListener('input', handleNewTransmissionForm, true );
         newSurvive.addEventListener('input', handleNewSurviveForm, true );
         newDie.addEventListener('input', handleNewDieForm, true );
@@ -626,6 +662,30 @@
         //console.log(`transmission % ${newTransmission.value}\n survival ${newSurvive.value}\n dying ${newDie.value}\n duration ${newDuration.value}\n speed ${newSimSpeed.value} `);
     });
 
+    // Screen readers announce a slider's raw value. Where that isn't what it means
+    // (death 98 = 2%, duration 40 = 2 intervals, speed 80 = 4 of 5), say what it means.
+    function describeSliderValue(input){
+        const value = parseInt(input.value);
+        let text = value + '%';
+        if(input.id === 'die' || input.id === 'new-die'){
+            text = (100 - value) + '%';
+        }
+        else if(input.id === 'duration' || input.id === 'new-duration'){
+            text = (value / 20) + ' intervals';
+        }
+        else if(input.id === 'speed' || input.id === 'new-speed'){
+            text = (value / 20) + ' of 5';
+        }
+        input.setAttribute('aria-valuetext', text);
+    }
+
+    document.querySelectorAll('input[type="range"]').forEach(describeSliderValue);
+    document.addEventListener('input', function(e){
+        if(e.target.type === 'range'){
+            describeSliderValue(e.target);
+        }
+    });
+
     /***-------Helper functions------***/
 
     // keeps the info panel's transmission percentage in step with the settings
@@ -650,7 +710,7 @@
                 <span class="value">${transmissionMarker}</span>
             </div>
         </div>
-        <input type="range" value="${transmissionMarker}" max="95" min="1" step="1" id="new-transmission"> `;
+        <input type="range" value="${transmissionMarker}" max="95" min="1" step="1" id="new-transmission" aria-label="Transmission rate, percent"> `;
         return guts;
     }
 
@@ -669,8 +729,8 @@
                 <span class="value">${100-deathMarker}</span>
             </div>
         </div>
-        <input type="range" value="${survivalMarker}" max="100" min="1" step="1" id="new-survive">
-        <input type="range" value="${deathMarker}" max="100" min="1" step="1" id="new-die">`;
+        <input type="range" value="${survivalMarker}" max="100" min="1" step="1" id="new-survive" aria-label="Chance of recovering, percent">
+        <input type="range" value="${deathMarker}" max="100" min="1" step="1" id="new-die" aria-label="Chance of dying">`;
         return guts;
     }
 
@@ -685,7 +745,7 @@
                 <span class="value">${illnessDuration-1}</span>
             </div>
         </div>
-        <input type="range" value="${illnessFormValue}" max="100" min="0" step="20" id="new-duration">`;
+        <input type="range" value="${illnessFormValue}" max="100" min="0" step="20" id="new-duration" aria-label="Minimum illness duration">`;
         return guts;
     }
 
@@ -709,7 +769,7 @@
                 <span class="value">${speedVal/20}</span>
             </div>
         </div>
-        <input type="range" value="${speedVal}" max="100" min="0" step="20" id="new-speed">`;
+        <input type="range" value="${speedVal}" max="100" min="0" step="20" id="new-speed" aria-label="Simulation speed">`;
         return guts;
     }
     
