@@ -62,6 +62,7 @@
     let totalPopulation = 0;
     let deaths = 0;
     let healOrDie = '';
+    let shownAllSick = false;
     let lowMarker = 1;
     let highMarker = 10;
     let transmissionMarker = 10;
@@ -119,7 +120,7 @@
     function initialInfection(){
         const highEnd = Math.round((population.length*highMarker)/100);
         const lowEnd = Math.round((population.length*lowMarker)/100);
-        numInfected = getRandomInt(lowEnd, highEnd);
+        numInfected = Math.max(1, getRandomInt(lowEnd, highEnd));
         let percentage = (numInfected/population.length)*100;
         // holds the random percentage of infected population
         percentage = percentage.toFixed(2);
@@ -161,9 +162,10 @@
     }
 
     function transmitInfection(){
-        const chance = Math.floor(Math.random()*100);
-        if( chance >= deathMarker ){ healOrDie = 'die'; }
-        else if ( chance <= survivalMarker ){ healOrDie = 'heal'; }
+        // skip anyone who recovered (by a click) since this interval started
+        while(intInfected[counter] && infected.indexOf(intInfected[counter]) === -1){
+            counter++;
+        }
         if(intInfected[counter]){
             const item = intInfected[counter];
             const parentSpan = document.querySelector(`#${item}`).parentNode;
@@ -200,19 +202,22 @@
             counter = 0;
             
             //Add check for ending condition here...
-            if(healthy.length >= totalPopulation || numInfected == 0){
+            // everyone dead is checked first: then no one is infected either
+            if(deaths >= population.length){
+                const thisPanel = "#infopanel4";
+                overlay.className = "fade-in frosted";
+                document.querySelector(thisPanel).className = "infopanel showing";
+            }
+            else if(numInfected <= 0){
                 const thisPanel = "#infopanel3";
                 overlay.className = "fade-in frosted";
                 const data = document.querySelector("#data");
                 data.innerHTML = `${deaths} or ${((deaths/population.length)*100).toFixed(3)}% of the population died`;
                 document.querySelector(thisPanel).className = "infopanel showing";
             }
-            else if(deaths >= population.length){
-                const thisPanel = "#infopanel4";
-                overlay.className = "fade-in frosted";
-                document.querySelector(thisPanel).className = "infopanel showing";
-            }
-            else if(infected.length >= population.length) {
+            // everyone still alive is sick (shown once; "Continue Simulation" carries on)
+            else if(!shownAllSick && numInfected >= totalPopulation) {
+                shownAllSick = true;
                 const thisPanel = "#infopanel5";
                 overlay.className = "fade-in frosted";
                 document.querySelector(thisPanel).className = "infopanel showing";
@@ -227,14 +232,22 @@
         parentElement.classList.remove('current');
         let percentDone = (counter/levelTotal)*100;
         updatePercentageBar(percentDone);
+        // a fresh roll for each sick member: die, heal, or (in between) stay sick
+        // chance is 0-99: ">= deathMarker" is (100 - deathMarker)%, "< survivalMarker" is survivalMarker%
+        const chance = Math.floor(Math.random()*100);
+        if( chance >= deathMarker ){ healOrDie = 'die'; }
+        else if ( chance < survivalMarker ){ healOrDie = 'heal'; }
+        else { healOrDie = 'stay sick'; }
         if(sick[item] >= illnessDuration){
             if(healOrDie == 'die'){
                 killMember(item);
             } else if (healOrDie == 'heal'){
                 survivedMember(item);
-            } 
+            }
         }
-        sick[item] = sick[item]+1;
+        if(infected.indexOf(item) !== -1){
+            sick[item] = sick[item]+1;
+        }
         counter++;
         // recursion for the next sick member
         transmitInfection();
@@ -245,83 +258,44 @@
         bar.style.width = amountDone + '%';
     }
 
-    function checkForHealthyNeighbors(item){
+    // Returns the radio button next to an item ('above', 'below', 'left' or 'right'), or null at the edge
+    function neighborOf(item, position){
         const itemRow = parseInt(item.substring( item.indexOf('r')+1, item.indexOf('p') ) );
         const itemPosition = parseInt(item.substr(item.indexOf('p')+1));
-        let targetId;
-        let numOfHealthyNeighbors = 0;
-        let offset = -1;
-        targetId = `#r${itemRow + offset}p${itemPosition}`;
-        const above = document.querySelector(targetId);
-        if(above){
-           if(above.checked === false) { 
-               numOfHealthyNeighbors++;
-               return true; } 
-        }
+        const offsets = {
+            above: [-1, 0],
+            below: [1, 0],
+            left: [0, -1],
+            right: [0, 1]
+        };
+        const [rowOffset, positionOffset] = offsets[position];
+        return document.querySelector(`#r${itemRow + rowOffset}p${itemPosition + positionOffset}`);
+    }
 
-        offset = 1;
-        const below = document.querySelector(targetId);
-        if(below){
-           if(below.checked === false) { 
-               numOfHealthyNeighbors++; 
-               return true; 
-            } 
-        }
+    // Healthy means not infected and not dead
+    function isHealthy(member){
+        return infected.indexOf(member.id) === -1 && !member.disabled;
+    }
 
-        offset = -1;
-        targetId = `#r${itemRow}p${itemPosition + offset}`;
-        const left = document.querySelector(targetId);
-        if(left){
-           if(left.checked === false) { 
-               numOfHealthyNeighbors++; 
-               return true; 
-            } 
-        }
-
-        offset = 1;
-        const right = document.querySelector(targetId);
-        if(right){
-           if(right.checked === false) { 
-               numOfHealthyNeighbors++;
-               return true; } 
-        }
-        return false;
+    function checkForHealthyNeighbors(item){
+        return ['above', 'below', 'left', 'right'].some(function(position){
+            const neighbor = neighborOf(item, position);
+            return neighbor !== null && isHealthy(neighbor);
+        });
     }
 
     // This function checks each surrounding item
     function surroundingItem(position, item){
-        const itemRow = parseInt(item.substring( item.indexOf('r')+1, item.indexOf('p') ) );
-        const itemPosition = parseInt(item.substr(item.indexOf('p')+1));
-        let targetId;
-        let offset;
-        if(position == 'above'){
-            offset = -1;
-            targetId = `#r${itemRow + offset}p${itemPosition}`;
-        }
-        else if( position == 'below'){
-            offset = 1;
-            targetId = `#r${itemRow + offset}p${itemPosition}`;
-        }
-        else if( position == 'left'){
-            offset = -1;
-            targetId = `#r${itemRow}p${itemPosition + offset}`;
-        }
-        else if( position == 'right'){
-            offset = 1;
-            targetId = `#r${itemRow}p${itemPosition + offset}`;
-        }
-        if(document.querySelector(targetId)){
-            const parentSpan = document.querySelector(targetId).parentNode;
-            const target = document.querySelector(targetId);
-            if(target.attributes.length < 3){
+        const target = neighborOf(item, position);
+        if(target){
+            const parentSpan = target.parentNode;
+            if(isHealthy(target)){
                 parentSpan.className = 'rb checking';
 
+                // chance is 0-99, so "< transmissionMarker" gives exactly transmissionMarker%
                 const chance = Math.floor(Math.random()*100);
-                if(chance <= transmissionMarker){
-                    //has neither checked or disabled
-                    if(target.attributes.length < 3){
-                        infectMember(parentSpan, target);
-                    }
+                if(chance < transmissionMarker){
+                    infectMember(parentSpan, target);
                 }
                 else {
                     setTimeout(function(){
@@ -346,9 +320,11 @@
         document.querySelector('#population').innerHTML = totalPopulation;
         document.querySelector('#dead').innerHTML = deaths;
         const indexInInfected = infected.indexOf(item);
-        const removed = infected.splice(indexInInfected, 1);
-        died.push(removed);
-        sick[removed] = 0;
+        if(indexInInfected !== -1){
+            infected.splice(indexInInfected, 1);
+        }
+        died.push(item);
+        sick[item] = 0;
         setTimeout(function(){
             document.querySelector(`#${item}`).parentNode.className = 'rb dead';
         }, (speed * 5));
@@ -356,17 +332,19 @@
 
     function survivedMember(memberID){
         const thisRbSpan = document.querySelector(`#${memberID}`).parentNode;
-        thisRbSpan.className = 'rb healed';
-        tickerDiv.innerHTML += `<span class="survived">${memberID} survived!</span>`;
-        numInfected--;
-        document.querySelector('#infected').innerHTML = numInfected;
         const indexInInfected = infected.indexOf(memberID);
         if(indexInInfected != -1){
-            const survived = infected.splice(indexInInfected, 1);
-            if( healthy.indexOf(survived) === -1){
-                sick[survived] = 0;
-                healthy.push(survived);
+            thisRbSpan.className = 'rb healed';
+            tickerDiv.innerHTML += `<span class="survived">${memberID} survived!</span>`;
+            numInfected--;
+            document.querySelector('#infected').innerHTML = numInfected;
+            infected.splice(indexInInfected, 1);
+            if( healthy.indexOf(memberID) === -1){
+                sick[memberID] = 0;
+                healthy.push(memberID);
                 setTimeout(function(){
+                    // skip if they were infected again during the delay
+                    if(infected.indexOf(memberID) !== -1){ return; }
                     thisRbSpan.className = 'rb';
                     document.querySelector(`#${memberID}`).checked = false;
                     document.querySelector(`#${memberID}`).removeAttribute('checked');
@@ -381,12 +359,16 @@
         if(inArray === -1){
             infected.push(member.id);
             const indexInhealthy = healthy.indexOf(member.id);
-            const newSick = healthy.splice(indexInhealthy, 1);
-            sick[newSick] = 1;
+            if(indexInhealthy !== -1){
+                healthy.splice(indexInhealthy, 1);
+            }
+            sick[member.id] = 1;
             numInfected++;
             document.querySelector('#infected').innerHTML = numInfected;
             tickerDiv.innerHTML += `<span>${member.id} became infected!</span>`;
             setTimeout(function(){
+                // skip if they recovered (by a click) during the delay
+                if(infected.indexOf(member.id) === -1){ return; }
                 member.checked = true;
                 member.setAttribute('checked', 'checked');
                 setTimeout(function(){
@@ -502,11 +484,11 @@
     }
 
     function handleNewSurviveForm(){
-        newSurvive.oninput = leftHandle;
+        leftHandle.call(this);
     }
 
     function handleNewDieForm(){
-        newDie.oninput = rightHandle2;
+        rightHandle2.call(this);
     }
 
     function handleNewDurationForm(e){
