@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infected! Sound lab</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            color: #222;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 1.5rem;
+            line-height: 1.4;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+
+        button {
+            font: inherit;
+            padding: 0.4rem 0.9rem;
+            border: 1px solid #555;
+            border-radius: 4px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        button[aria-pressed="true"] {
+            background: #1F0322;
+            color: #fff;
+        }
+
+        button:focus-visible, input:focus-visible, select:focus-visible {
+            outline: 3px solid #1F0322;
+            outline-offset: 2px;
+        }
+
+        .voices {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        fieldset {
+            border: 1px solid #bbb;
+            border-radius: 6px;
+        }
+
+        legend {
+            font-weight: bold;
+            padding: 0 0.3rem;
+        }
+
+        .param {
+            display: grid;
+            grid-template-columns: 5.5rem 1fr 4.5rem;
+            gap: 0.5rem;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        output {
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+        }
+
+        #result {
+            font-weight: bold;
+        }
+
+        textarea {
+            width: 100%;
+            height: 12rem;
+            font-family: ui-monospace, monospace;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>Infected! Sound lab</h1>
+    <p>Try the voices before they go into the simulation. Changes apply to the next note. When something sounds right, press <strong>Copy settings</strong> and paste the result into the chat (or into <code>voices</code> in sound.js).</p>
+
+    <div class="row">
+        <button type="button" id="power" aria-pressed="false">Sound on</button>
+        <button type="button" data-play="infect">Infection</button>
+        <button type="button" data-play="heal">Recovery</button>
+        <button type="button" data-play="die">Death</button>
+        <button type="button" data-play="eradicated">Eradicated</button>
+        <button type="button" data-play="allDead">Everyone died</button>
+        <button type="button" data-play="hat">Hi-hat</button>
+        <button type="button" id="click-person">Click a person (hi-hat + infection)</button>
+        <button type="button" id="outbreak" aria-pressed="false">Outbreak (6 s)</button>
+        <button type="button" id="rhythm" aria-pressed="false">Tick only</button>
+        <label><input type="checkbox" id="tick-in-outbreak" checked> Tick during the outbreak</label>
+        <label><input type="checkbox" id="drone-in-outbreak" checked> Drone during the outbreak</label>
+    </div>
+
+    <div class="row">
+        <button type="button" id="drone" aria-pressed="false">Drone</button>
+        <label for="share">Share of the population sick</label>
+        <input type="range" id="share" min="0" max="100" step="1" value="30">
+        <output for="share" id="share-out">30%</output>
+    </div>
+
+    <div class="row">
+        <label for="pace">Simulation speed</label>
+        <select id="pace">
+            <option value="1000">1 of 5 (1000 ms)</option>
+            <option value="500">2 of 5 (500 ms)</option>
+            <option value="300">3 of 5 (300 ms)</option>
+            <option value="200" selected>4 of 5 (200 ms)</option>
+            <option value="100">5 of 5 (100 ms)</option>
+            <option value="50">Fastest (50 ms)</option>
+        </select>
+        <button type="button" id="check">Check levels</button>
+        <span id="result" role="status"></span>
+    </div>
+
+    <div class="row">
+        <label for="tonic">Key</label>
+        <select id="tonic"></select>
+        <select id="scale" aria-label="Scale"></select>
+        <span>Every pitched sound uses this key; voice roots move to the nearest note in it.</span>
+    </div>
+
+    <fieldset class="mix">
+        <legend>Mix</legend>
+        <div id="mix-params"></div>
+    </fieldset>
+
+    <div class="voices" id="voices"></div>
+
+    <div class="row" style="margin-top: 1rem">
+        <button type="button" id="copy">Copy settings</button>
+    </div>
+    <label for="settings-out">Settings as JSON</label>
+    <textarea id="settings-out" readonly></textarea>
+
+    <script src="sound.js"></script>
+    <script>
+    (function(){
+        "use strict";
+
+        const NAMES = { infect: 'Infection', heal: 'Recovery', die: 'Death' };
+        const WAVES = ['sine', 'triangle', 'sawtooth', 'square'];
+
+        // min, max, step for each number in a voice
+        const RANGES = {
+            root:    [28, 84, 1],
+            range:   [1, 15, 1],
+            ratio:   [0.5, 4, 0.01],
+            partial: [0, 1, 0.01],
+            detune:  [0, 30, 1],
+            attack:  [0.001, 0.5, 0.001],
+            decay:   [0.05, 3, 0.01],
+            bright:  [100, 10000, 10],
+            dark:    [50, 5000, 10],
+            q:       [0.1, 15, 0.1],
+            glide:   [-12, 12, 0.5],
+            level:   [0, 1, 0.01],
+            reverb:  [0, 1, 0.01]
+        };
+        const TICK_RANGES = {
+            pitch:       [200, 8000, 10],
+            q:           [0.5, 30, 0.5],
+            decay:       [0.005, 0.2, 0.001],
+            level:       [0, 1.5, 0.01],
+            accent:      [1, 3, 0.05],
+            accentEvery: [1, 8, 1],
+            minGap:      [0, 0.5, 0.01],
+            reverb:      [0, 1, 0.01]
+        };
+        const HAT_RANGES = {
+            tone:   [20, 200, 1],
+            band:   [2000, 16000, 100],
+            cutoff: [1000, 14000, 100],
+            decay:  [0.01, 1, 0.005],
+            level:  [0, 1.5, 0.01],
+            reverb: [0, 1, 0.01]
+        };
+        const DRONE_RANGES = {
+            root:   [21, 57, 1],
+            detune: [0, 30, 1],
+            fifth:  [0, 1, 0.01],
+            level:  [0, 1, 0.01],
+            dark:   [40, 2000, 10],
+            bright: [100, 5000, 10],
+            q:      [0.1, 15, 0.1],
+            wobble: [0, 2, 0.01],
+            depth:  [0, 0.9, 0.01],
+            glide:  [0.1, 8, 0.1],
+            reverb: [0, 1, 0.01],
+            wander: [0, 30, 0.5],
+            slide:  [0.1, 10, 0.1],
+            home:   [0, 1, 0.01]
+        };
+        const MIX_RANGES = {
+            volume:    [0, 1, 0.01],
+            maxVoices: [1, 16, 1],
+            minGap:    [0, 0.3, 0.01]
+        };
+
+        const NOTE_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+        function show(key, value){
+            if(key === 'root'){ return NOTE_NAMES[value % 12] + (Math.floor(value / 12) - 1); }
+            return String(value);
+        }
+
+        // One labelled slider for a number in `target`
+        function numberControl(target, key, range, prefix){
+            const id = prefix + '-' + key;
+            const div = document.createElement('div');
+            div.className = 'param';
+            div.innerHTML = `<label for="${id}">${key}</label>
+                <input type="range" id="${id}" min="${range[0]}" max="${range[1]}" step="${range[2]}" value="${target[key]}">
+                <output for="${id}">${show(key, target[key])}</output>`;
+            const input = div.querySelector('input');
+            const out = div.querySelector('output');
+            input.addEventListener('input', function(){
+                target[key] = parseFloat(input.value);
+                out.textContent = show(key, target[key]);
+                if(key === 'volume'){ Sound.setVolume(target[key]); }
+                if(target === Sound.droneSettings){ applyDrone(); }
+                updateSettings();
+            });
+            return div;
+        }
+
+        // The key: a tonic and a scale, straight into Sound.key
+        const SCALE_NAMES = { minor: 'minor', harmonicMinor: 'harmonic minor', minorPentatonic: 'minor pentatonic' };
+        const tonicSelect = document.querySelector('#tonic');
+        const scaleSelect = document.querySelector('#scale');
+        tonicSelect.innerHTML = NOTE_NAMES.map((name, i) =>
+            `<option value="${i}"${i === Sound.key.tonic ? ' selected' : ''}>${name}</option>`).join('');
+        scaleSelect.innerHTML = Sound.scales.map(name =>
+            `<option value="${name}"${name === Sound.key.scale ? ' selected' : ''}>${SCALE_NAMES[name] || name}</option>`).join('');
+        tonicSelect.addEventListener('change', function(){
+            Sound.key.tonic = parseInt(tonicSelect.value);
+            applyDrone();
+            updateSettings();
+        });
+        scaleSelect.addEventListener('change', function(){
+            Sound.key.scale = scaleSelect.value;
+            applyDrone();
+            updateSettings();
+        });
+
+        // Build the controls from sound.js's own objects, so they always match
+        const mixDiv = document.querySelector('#mix-params');
+        Object.keys(MIX_RANGES).forEach(function(key){
+            mixDiv.append(numberControl(Sound.mix, key, MIX_RANGES[key], 'mix'));
+        });
+
+        const voicesDiv = document.querySelector('#voices');
+        Object.keys(Sound.voices).forEach(function(name){
+            const voice = Sound.voices[name];
+            const fieldset = document.createElement('fieldset');
+            fieldset.innerHTML = `<legend>${NAMES[name] || name} (${name})</legend>`;
+
+            const waveDiv = document.createElement('div');
+            waveDiv.className = 'param';
+            waveDiv.innerHTML = `<label for="${name}-wave">wave</label>
+                <select id="${name}-wave">${WAVES.map(w => `<option${w === voice.wave ? ' selected' : ''}>${w}</option>`).join('')}</select>`;
+            waveDiv.querySelector('select').addEventListener('change', function(e){
+                voice.wave = e.target.value;
+                updateSettings();
+            });
+            fieldset.append(waveDiv);
+
+            Object.keys(RANGES).forEach(function(key){
+                fieldset.append(numberControl(voice, key, RANGES[key], name));
+            });
+
+            const test = document.createElement('button');
+            test.type = 'button';
+            test.dataset.play = name;
+            test.textContent = 'Play ' + (NAMES[name] || name).toLowerCase();
+            fieldset.append(test);
+            voicesDiv.append(fieldset);
+        });
+
+        // The tick has its own settings: a sound choice instead of a wave
+        (function(){
+            const fieldset = document.createElement('fieldset');
+            fieldset.innerHTML = `<legend>Tick (tick)</legend>`;
+            const soundDiv = document.createElement('div');
+            soundDiv.className = 'param';
+            soundDiv.innerHTML = `<label for="tick-sound">sound</label>
+                <select id="tick-sound">${['click', 'wood'].map(w => `<option${w === Sound.tick.sound ? ' selected' : ''}>${w}</option>`).join('')}</select>`;
+            soundDiv.querySelector('select').addEventListener('change', function(e){
+                Sound.tick.sound = e.target.value;
+                updateSettings();
+            });
+            fieldset.append(soundDiv);
+            Object.keys(TICK_RANGES).forEach(function(key){
+                fieldset.append(numberControl(Sound.tick, key, TICK_RANGES[key], 'tick'));
+            });
+            const test = document.createElement('button');
+            test.type = 'button';
+            test.dataset.play = 'tick';
+            test.textContent = 'Play tick';
+            fieldset.append(test);
+            voicesDiv.append(fieldset);
+        })();
+
+        // The hi-hat: metal or noise, then numbers
+        (function(){
+            const fieldset = document.createElement('fieldset');
+            fieldset.innerHTML = `<legend>Hi-hat (hat)</legend>`;
+            const soundDiv = document.createElement('div');
+            soundDiv.className = 'param';
+            soundDiv.innerHTML = `<label for="hat-sound">sound</label>
+                <select id="hat-sound">${['metal', 'noise'].map(w => `<option${w === Sound.hat.sound ? ' selected' : ''}>${w}</option>`).join('')}</select>`;
+            soundDiv.querySelector('select').addEventListener('change', function(e){
+                Sound.hat.sound = e.target.value;
+                updateSettings();
+            });
+            fieldset.append(soundDiv);
+            Object.keys(HAT_RANGES).forEach(function(key){
+                fieldset.append(numberControl(Sound.hat, key, HAT_RANGES[key], 'hat'));
+            });
+            const test = document.createElement('button');
+            test.type = 'button';
+            test.dataset.play = 'hat';
+            test.textContent = 'Play hi-hat';
+            fieldset.append(test);
+            voicesDiv.append(fieldset);
+        })();
+
+        // The drone: a wave choice, then numbers
+        (function(){
+            const fieldset = document.createElement('fieldset');
+            fieldset.innerHTML = `<legend>Drone (drone)</legend>`;
+            const waveDiv = document.createElement('div');
+            waveDiv.className = 'param';
+            waveDiv.innerHTML = `<label for="drone-wave">wave</label>
+                <select id="drone-wave">${WAVES.map(w => `<option${w === Sound.droneSettings.wave ? ' selected' : ''}>${w}</option>`).join('')}</select>`;
+            waveDiv.querySelector('select').addEventListener('change', function(e){
+                Sound.droneSettings.wave = e.target.value;
+                applyDrone();
+                updateSettings();
+            });
+            fieldset.append(waveDiv);
+            Object.keys(DRONE_RANGES).forEach(function(key){
+                fieldset.append(numberControl(Sound.droneSettings, key, DRONE_RANGES[key], 'drone'));
+            });
+            voicesDiv.append(fieldset);
+        })();
+
+        /* Playing */
+
+        const power = document.querySelector('#power');
+        function turnOn(){
+            if(!Sound.isOn()){
+                Sound.toggle(true);
+                power.setAttribute('aria-pressed', 'true');
+            }
+        }
+        power.addEventListener('click', function(){
+            const on = Sound.toggle();
+            power.setAttribute('aria-pressed', String(on));
+        });
+
+        // A pretend grid, for where a note comes from
+        const GRID = { rows: 12, cols: 20 };
+        function somewhere(){
+            return { row: Math.floor(Math.random() * GRID.rows), col: Math.floor(Math.random() * GRID.cols),
+                     rows: GRID.rows, cols: GRID.cols };
+        }
+
+        document.addEventListener('click', function(e){
+            const button = e.target.closest('[data-play]');
+            if(!button){ return; }
+            turnOn();
+            Sound.play(button.dataset.play, somewhere());
+        });
+
+        // The drone button holds it at the share slider; the outbreak moves it on its own
+        const droneBtn = document.querySelector('#drone');
+        const share = document.querySelector('#share');
+        const shareOut = document.querySelector('#share-out');
+        let outbreakShare = null;          // set while the outbreak drives the drone
+        function applyDrone(){
+            if(outbreakShare !== null){ Sound.drone(outbreakShare); return; }
+            const held = droneBtn.getAttribute('aria-pressed') === 'true';
+            Sound.drone(held ? parseInt(share.value) / 100 : 0);
+        }
+        droneBtn.addEventListener('click', function(){
+            turnOn();
+            const held = droneBtn.getAttribute('aria-pressed') !== 'true';
+            droneBtn.setAttribute('aria-pressed', String(held));
+            applyDrone();
+        });
+        share.addEventListener('input', function(){
+            shareOut.textContent = share.value + '%';
+            applyDrone();
+        });
+
+        // What clicking a healthy person will sound like: the hi-hat and the infection
+        // from the same spot on the grid
+        document.querySelector('#click-person').addEventListener('click', function(){
+            turnOn();
+            const where = somewhere();
+            Sound.play('hat', where);
+            Sound.play('infect', where);
+        });
+
+        const paceSelect = document.querySelector('#pace');
+        Sound.setPace(parseInt(paceSelect.value));
+        paceSelect.addEventListener('change', function(){
+            Sound.setPace(parseInt(paceSelect.value));
+        });
+
+        // A made-up outbreak. Like the simulation, most steps are just checks: an event
+        // happens on about a third of them, mostly infections. Each step can tick.
+        function randomEvent(){
+            const r = Math.random();
+            return r < 0.6 ? 'infect' : r < 0.85 ? 'heal' : 'die';
+        }
+
+        // A loop that runs `step` once per simulation step until stopped. It reads the
+        // speed each time, so changing it takes effect straight away.
+        function stepLoop(button, seconds, step, done){
+            let timer = null;
+            let started = 0;
+            function stop(){
+                clearTimeout(timer);
+                timer = null;
+                button.setAttribute('aria-pressed', 'false');
+                if(done){ done(); }
+            }
+            function next(){
+                if(seconds && Date.now() - started > seconds * 1000){ stop(); return; }
+                step((Date.now() - started) / 1000);
+                timer = setTimeout(next, parseInt(paceSelect.value));
+            }
+            button.addEventListener('click', function(){
+                if(timer){ stop(); return; }
+                turnOn();
+                button.setAttribute('aria-pressed', 'true');
+                started = Date.now();
+                next();
+            });
+        }
+
+        const tickInOutbreak = document.querySelector('#tick-in-outbreak');
+        // During the outbreak the drone rises and falls, as the sick share would
+        const droneInOutbreak = document.querySelector('#drone-in-outbreak');
+        stepLoop(document.querySelector('#outbreak'), 6, function(seconds){
+            if(tickInOutbreak.checked){ Sound.play('tick'); }
+            if(droneInOutbreak.checked){
+                outbreakShare = Math.sin(Math.PI * Math.min(1, seconds / 6));
+                applyDrone();
+            }
+            if(Math.random() < 0.35){ Sound.play(randomEvent(), somewhere()); }
+        }, function(){
+            outbreakShare = null;
+            applyDrone();
+        });
+
+        // The tick on its own, at the chosen speed, until pressed again
+        stepLoop(document.querySelector('#rhythm'), 0, function(){
+            Sound.play('tick');
+        });
+
+        // Render the busiest case offline (the drone at full, ticks and an event on every step for 8 s,
+        // then both end phrases) and report the loudest moment. 0 dB means clipping.
+        document.querySelector('#check').addEventListener('click', async function(){
+            const result = document.querySelector('#result');
+            result.textContent = 'Checking…';
+            const pace = parseInt(paceSelect.value);
+            const peak = await Sound.measure(12, function(play){
+                play('drone', { amount: 1, at: 0 });
+                for(let t = 0; t < 8; t += pace / 1000){
+                    play('tick', { at: t });
+                    play(randomEvent(), Object.assign(somewhere(), { at: t }));
+                }
+                play('eradicated', { at: 8.5 });
+                play('allDead', { at: 9.5 });
+            });
+            const db = 20 * Math.log10(peak);
+            result.textContent = `Loudest moment at this speed: ${db.toFixed(1)} dB` +
+                (peak >= 1 ? ' (clipping! turn something down)' : ' (no clipping)');
+        });
+
+        /* Settings out */
+
+        const out = document.querySelector('#settings-out');
+        function updateSettings(){
+            out.value = JSON.stringify({ key: Sound.key, mix: Sound.mix, tick: Sound.tick, hat: Sound.hat, drone: Sound.droneSettings, voices: Sound.voices }, null, 2);
+        }
+        updateSettings();
+
+        document.querySelector('#copy').addEventListener('click', async function(){
+            updateSettings();
+            try {
+                await navigator.clipboard.writeText(out.value);
+                document.querySelector('#result').textContent = 'Settings copied.';
+            } catch(err){
+                out.select();
+                document.querySelector('#result').textContent = 'Select the text below and copy it.';
+            }
+        });
+    })();
+    </script>
+</body>
+</html>

@@ -13,7 +13,8 @@ die or stay sick according to the settings.
 
 - **Plain vanilla HTML, CSS and JavaScript.** No frameworks, libraries, build step or
   package manager. The only external files are normalize.css and the IBM Plex Mono font.
-- Files: `index.html`, `styles.css`, `script.js` (one IIFE, `"use strict"`), `images/`.
+- Files: `index.html`, `styles.css`, `script.js` (one IIFE, `"use strict"`), `images/`,
+  `sound.js` (the `Sound` module) and `sound-lab.html` (a page for trying the sounds).
 - To run it: open `index.html`, or serve the folder
   (`python3 -m http.server 8765`) and test in the browser pane. A small viewport
   (about 340×260) gives a population of about 75, so whole runs finish in a minute or two.
@@ -64,15 +65,17 @@ static HTML; opening it copies `settings` into them.
 - The browser pane follows the app's dark theme and darkens this page; test with
   its color scheme set to light.
 - The ⚙ settings panel (`#infopanel7`) changes settings mid-run.
+- Sound: `sound.js` is a separate module (`Sound`), loaded first. The state changes and
+  the end panels call `Sound.play()`; the sound button calls `Sound.toggle()`, Pause calls `Sound.setPaused()`. Voices
+  and limits are the `voices` and `mix` objects at its top; `sound-lab.html` builds a
+  slider for each, so tune there and paste the result back.
 
 ## Ideas not done yet
 
 From the December 2026 review, roughly in order:
 
-1. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
-   envelopes, one pentatonic scale, at most one sound per event type per step, optional
-   drone tied to the infected share. The sound button is in the HTML with `hidden`:
-   remove that and keep `aria-pressed` in step when it works.
+1. Sound, possible later: remember the sound setting in `localStorage`
+   (it would still need a click to start: browsers keep audio silent until then).
 2. Features: a canvas line chart of healthy / infected / recovered / dead per interval
    (count in `runSimulation()` after each interval), an immunity setting (a
    `recovered` state in the model), settings saved in `localStorage` and the URL,
@@ -81,6 +84,154 @@ From the December 2026 review, roughly in order:
 ## Change log
 
 Newest first.
+
+### 2026-12-04: Sound: the hi-hat on clicks
+
+- Bill's hi-hat settings: metal, `tone` 81, `band` 3500, `cutoff` 7000, `decay` 0.265
+  (between closed and open), `reverb` 0.47. Peaks about −17 dB; a click (hat plus
+  infection) about −8 dB; ten clicks a second over the drone about −6 dB.
+- The grid's click handler plays `Sound.play('hat', placeOf(person))` before infecting
+  or healing, so it sounds on mouse clicks and Space, never on the simulation's own
+  infections.
+- Tested: a click on a healthy person plays hat then infect, on a sick one hat then
+  heal; no console errors.
+
+### 2026-12-04: Sound: a hi-hat in the lab
+
+- `sound.js`: `Sound.play('hat', {col, cols})` and its settings `Sound.hat`, for when
+  a person is clicked. `metal` is the classic drum-machine hi-hat: six square waves at
+  clashing ratios (2, 3, 4.16, 5.43, 6.79, 8.21 × `tone`) through a bandpass (`band`)
+  and a highpass (`cutoff`) with a 1 ms attack and a short fade (`decay` 0.06 s =
+  closed hat; 0.3+ = open). `noise` is white noise through the same filters. Not
+  pitched, so the key doesn't apply. Pans with the clicked column.
+- The two first measured −27 dB (metal: the filters remove most of the squares'
+  energy) and −10 dB (noise: all highs); their mixer levels (0.6 / 0.5) now put both
+  at about −15 dB, a little under an infection. A click (hat + infection) peaks about
+  −7 dB; busiest case with a hat on every step about −6 dB.
+- `sound-lab.html`: a Hi-hat card, a Hi-hat button and "Click a person" (hat plus
+  infection from the same spot). Copy settings includes `hat`.
+
+### 2026-12-04: Sound: Pause quiets the drone
+
+- `Sound.setPaused()`: the Pause button calls it; while paused the drone fades out
+  (and can't wander), and Play brings it back at the current share. The sound button
+  is not changed: pausing is about time, muting is a preference, so Play never comes
+  back silent and the button always shows what the user chose. Ticks already stopped
+  while paused; sounds already playing finish, and Step still plays its sounds.
+- Tested: drone level 0.025 → 0 on Pause, stays 0 after Step, back to 0.025 on Play;
+  the sound button stays on; no console errors.
+
+### 2026-12-04: Sound: a new death voice
+
+- Bill's death settings: a sine pair (second at ×1.26, a major third up), two notes
+  (G2, A♭2), slow attack (0.32 s), long decay (2.5 s), a very resonant filter (q 13.2)
+  closing from 9340 to 3030 Hz, a slide down 7.5 semitones, level 0.65. Now the loudest
+  single sound (peak about −6 dB); busiest case still about −4 dB, no clipping.
+- `ratio` and `glide` are not snapped to the key: ×1.26 over G is B natural (in harmonic
+  minor, not natural minor; ×1.19 would be B♭), and the slide ends between notes.
+
+### 2026-12-04: Sound: one key (C minor) and a wandering drone
+
+- Bill's voice settings: infection root C3 (48), recovery E♭3 (51), softer (0.1),
+  wider detune (23) and longer (1.75 s), death G2 (43), quieter (0.22).
+- `sound.js` now has one key, `Sound.key` (`tonic` 0 = C, `scale` minor, harmonic minor
+  or minor pentatonic), instead of each voice building a scale on its own root. Roots
+  are moved to the nearest note in the key (`snap()`), and `scaleNote()` counts up
+  through the key. The notes: infection C3 D3 E♭3, recovery E♭3 F3 G3, death G2 A♭2
+  B♭2; the eradicated phrase E♭3 G3 B♭3 C4 E♭4, everyone died E♭3 D3 B♭2 A♭2 G2.
+- The wood tick snaps to the key too (its default is now 523 Hz, C5; Bill's 550 Hz
+  was between C♯ and D), and its accent is four scale notes up (G5).
+- The drone wanders: every `wander` seconds on average (12, now 20, varied ±50%) it glides over
+  `slide` seconds (3) to another note in the key, within a fourth below and a fifth
+  above home, and only to notes whose fifth is also in the key (so not D in C minor);
+  `home` (0.5, now 0.2) is the chance it returns home. A 250 ms timer checks, only while the
+  audio is running and the drone can be heard.
+- `sound-lab.html`: Key and scale menus, wander / slide / home sliders, note names with
+  flats; Copy settings includes `key`.
+- Tested: every voice, phrase, tick and drone note checked as in C minor; the drone
+  moved between C2, E♭2, F2 and G1 with their fifths; no console errors.
+
+### 2026-12-04: Sound, step 6: the drone in the simulation
+
+- Bill's drone settings are the default: root C2 (36), `q` 1.6, `wobble` 0.24 Hz,
+  `depth` 0.2, `glide` 1.7 s, `reverb` 0.14 (C is in the A minor pentatonic scale).
+- `renderStats()` sets `Sound.drone(sick / population)`: every state change passes
+  through it, so the drone follows the outbreak and falls silent when no one is sick
+  (eradicated or everyone dead). Turning sound on mid-run calls `renderStats()` so the
+  drone starts at the current share. It keeps sounding while paused or while a panel
+  waits for a choice.
+- Tested: the drone follows the share during a run and reaches 0 at eradication; no
+  console errors.
+
+### 2026-12-04: Sound, step 5: a drone in the lab
+
+- `sound.js`: `Sound.drone(amount)` (0 to 1, the share of the population that is sick)
+  and its settings `Sound.droneSettings`. Two detuned oscillators an octave below the
+  voices, plus a fifth that fades in as the amount grows, through a lowpass filter that
+  opens with the amount and slowly breathes (an LFO on its cutoff). The nodes are made
+  once and keep running; changes glide with `setTargetAtTime` (`glide` seconds).
+- `sound-lab.html`: a Drone card, a Drone button that holds it at a "share sick"
+  slider, and "Drone during the outbreak" (it rises and falls over the 6 seconds).
+  Check levels runs the drone at full; Copy settings includes `drone`.
+- The first default level was as loud as the events; a continuous sound seems louder
+  than a short one at the same peak, so it is 0.08 now (about −11 dB at full, −22 dB
+  at 10% sick). Busiest case with everything: about −5 dB.
+- Not yet connected to the simulation.
+
+### 2026-12-04: Sound, step 4: the tick in the simulation
+
+- Bill's tick settings are the default: `wood` at 550 Hz, level 0.16, a light accent
+  (1.2) every 4, `minGap` 0.15 s.
+- `takeTurn()` plays `Sound.play('tick')` at the start of each step (one per neighbour
+  checked, one for the outcome), so the beat follows the speed setting, stops while
+  paused, and Step plays one person's ticks.
+- Tested: ticks during a run, none while paused, Step and Play resume them; no errors.
+
+### 2026-12-04: Sound, step 3: a tick in the lab
+
+- `sound.js`: a `tick` (its own settings object, not a voice): a quiet pulse for every
+  simulation step. `click` is noise through a narrow bandpass filter (a clock tick);
+  `wood` is a sine whose pitch drops fast (a knock). The first of every `accentEvery`
+  ticks is louder (and lower for click, a fifth higher for wood). `minGap` skips ticks
+  at the fastest speeds so they pulse instead of buzzing. Ticks don't count against
+  `maxVoices`. `Sound.play('tick')`.
+- `sound-lab.html`: a Tick card with sliders, "Tick only" (ticks at the chosen speed
+  until pressed again) and "Tick during the outbreak". The outbreak is now closer to
+  the real thing: a step every tick, an event on about a third of them. The loops read
+  the speed every step, so changing it takes effect at once. Check levels includes
+  ticks; Copy settings includes `tick`.
+- Not yet connected to the simulation.
+
+### 2026-12-04: Sound, step 2: connected to the simulation
+
+- Bill's tuned voices from the lab are now the defaults in `sound.js`: all three use a
+  narrower range (3 notes), infection glides down 8 semitones, and the infection and
+  death filters open as the note plays (`dark` above `bright`), with much more reverb on
+  recovery and death.
+- `index.html` loads `sound.js` before `script.js`. `infect()`, `heal()` and `kill()`
+  call `Sound.play()` with the person's row and column (`placeOf()`), so clicking the
+  grid sounds too; the eradicated and everyone-died panels play their phrases; both
+  settings forms and the start call `Sound.setPace()`.
+- The sound button is visible: it toggles `Sound`, keeps `aria-pressed` in step and
+  swaps the mute / volume icon. Off by default. Pause doesn't suspend the audio, so
+  Step still sounds and notes finish naturally.
+- Tested: a full run to everyone dying and one to eradication, both phrases fire, no
+  console errors; peaks about −5 dB at every speed.
+
+### 2026-12-04: Sound, step 1: the sound module and the lab
+
+- `sound.js`: a `Sound` module (separate file, not yet loaded by `index.html`). One
+  chain: voices → bus → compressor → master volume, with a reverb send built from
+  decaying noise (no audio files). Three voices (infect, heal, die), each two
+  oscillators → lowpass filter with its own envelope → exponential volume envelope →
+  stereo panner. Minor pentatonic; the column pans, the row picks the note. Two end
+  phrases (`eradicated` rising, `allDead` falling). Limits: 6 voices at once, 60 ms
+  between two sounds of a kind, shorter and quieter notes at fast speeds.
+- `sound-lab.html`: buttons for every sound, a 6-second pretend outbreak at any speed,
+  sliders for every voice setting (built from `Sound.voices`, so they always match),
+  Check levels (renders the busiest case with an `OfflineAudioContext` and reports the
+  peak) and Copy settings.
+- Measured peaks: about −5 dB with an event every step at any speed, so no clipping.
 
 ### 2026-12-04: Sliders rebuilt
 
@@ -213,6 +364,52 @@ design courses. Each is real, small and easy to show in the before/after diffs.
   radio buttons; `e.target` says which was clicked.
 - **Building many elements.** `innerHTML +=` in a loop re-parses everything each time;
   `createElement` into a `DocumentFragment` builds offscreen and adds once.
+
+- **Sound design with the Web Audio API.** Why a bare oscillator sounds cheap and what
+  fixes it, each one a slider in `sound-lab.html`: two detuned oscillators (warmth), a
+  lowpass filter that closes as the note fades (real plucked and struck things lose
+  their highs first), and an envelope with a few-millisecond attack (an instant start
+  clicks). Exponential fades sound smooth because hearing is logarithmic; they can't
+  reach 0, so ramp to 0.0001.
+- **Many sounds at once.** Overlapping sounds add up and clip. A compressor on the
+  master, a cap on voices and a minimum gap per kind keep a busy outbreak full instead
+  of harsh. Measure it: an `OfflineAudioContext` renders a minute of audio in a moment
+  and you can read the peak, so "it's too loud" becomes a number.
+- **Keys in code.** A key is a tonic plus a list of semitone steps; "is this note in
+  the key?" is a remainder (`% 12`). Snapping every pitch to one key is what lets
+  unrelated events overlap without clashing, the same trick as a pentatonic-only
+  xylophone in a classroom. Letting each voice build a scale on its own root quietly
+  put them in three keys at once: hard to see in the numbers, easy to hear.
+- **Sonification.** Mapping data to sound the way a chart maps it to position: the
+  column pans left to right, the row picks a note of the scale, so you can hear where
+  an outbreak is. A pentatonic scale makes any combination of notes sound fine.
+- **Autoplay rules.** Browsers keep an `AudioContext` silent until a click or key press,
+  so sound must be switched on by the user: one reason it is off by default.
+- **Noise is an instrument too.** A tick is white noise through a narrow bandpass filter,
+  a few hundredths of a second long; the same idea makes hi-hats, wind and rain. And
+  a pitched sine is far louder than the same level of noise, because all its energy
+  is at one frequency: matching loudness means scaling by ear (or by measurement).
+- **Continuous sound: set targets, don't rebuild.** The drone's oscillators run all the
+  time; changes only move their parameters with `setTargetAtTime`, so it never clicks
+  or jumps. An LFO (an oscillator too slow to hear, wired into the filter's frequency)
+  is a good first example of one audio node controlling another.
+- **Loudness isn't peak level.** A drone with the same peak as a pluck sounds much
+  louder, because it never stops. Measure peaks for clipping, then trust your ears for
+  balance.
+- **Synthesizing a cymbal.** A hi-hat is six square waves at pitches with no simple
+  ratio between them, filtered so only the sizzle on top is left: the recipe drum
+  machines have used since the 1980s. A nice example of building a familiar sound from
+  a description of what makes it sound that way (inharmonic, bright, short).
+- **Pause is not mute.** Two controls that seem related can mean different things: the
+  speaker button is a preference ("I want sound"), Pause is about time. Linking them
+  (Pause also flips the speaker) makes the button lie or makes Play come back silent.
+  Instead, pausing quiets what belongs to the passing of time (the tick, the drone)
+  and leaves the preference alone. A good design-discussion question for students.
+- **Rhythm as feedback.** A steady pulse makes speed audible and makes silence mean
+  something: when the ticking stops, the simulation is paused or waiting.
+- **A lab page for tuning.** Building controls from the module's own settings object
+  makes a tool for trying values by ear, separate from the app, and a way to hand
+  decisions to the person with the ears.
 
 ### HTML and CSS
 

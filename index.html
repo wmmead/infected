@@ -21,8 +21,7 @@
                     <p>A fun, interactive data visualization of infection inspired by the COVID-19 pandemic.</p>
                     <div id="controls">
                         <button type="button" id="cog" class="icon-btn" aria-label="Settings"><img src="images/cog-solid.svg" alt=""></button>
-                        <!-- hidden until the sound feature is built -->
-                        <button type="button" id="audio-setting" class="icon-btn muted" aria-label="Sound" aria-pressed="false" hidden><img src="images/volume-mute-solid.svg" alt=""></button>
+                        <button type="button" id="audio-setting" class="icon-btn" aria-label="Sound" aria-pressed="false"><img src="images/volume-mute-solid.svg" alt=""></button>
                         <button type="button" id="info-btn" class="icon-btn" aria-label="About the simulation"><img src="images/info-circle-solid.svg" alt=""></button>
                     </div>
                 </div>
@@ -307,6 +306,7 @@
     <footer>
         <div id="ticker" aria-hidden="true"><div></div></div>
     </footer>
+    <script src="sound.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

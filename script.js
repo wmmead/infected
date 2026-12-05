@@ -80,6 +80,11 @@
     }
 
     // State changes: each one updates the model, then asks the view to show it
+    // (and Sound to play it: where the person is sets the note and the stereo position)
+
+    function placeOf(person){
+        return { row: person.row, col: person.col, rows: grid.length, cols: grid[0].length };
+    }
 
     function infect(person){
         if(person.state !== 'healthy'){ return; }
@@ -87,6 +92,7 @@
         person.intervalsSick = 1;
         log(`${person.id} became infected!`);
         flash(person, 'infected', settings.speed * 10);
+        Sound.play('infect', placeOf(person));
         renderStats();
     }
 
@@ -96,6 +102,7 @@
         person.intervalsSick = 0;
         log(`${person.id} survived!`, 'survived');
         flash(person, 'healed', settings.speed * 5);
+        Sound.play('heal', placeOf(person));
         renderStats();
     }
 
@@ -105,6 +112,7 @@
         person.intervalsSick = 0;
         log(`${person.id} died!`, 'died');
         flash(person, 'death', settings.speed * 5);
+        Sound.play('die', placeOf(person));
         renderStats();
     }
 
@@ -164,10 +172,14 @@
         }, ms);
     }
 
+    // Every change in the numbers passes through here, so the drone follows from here too:
+    // the share of the population that is sick (0 when no one is, which silences it)
     function renderStats(){
+        const sick = count('sick');
         document.querySelector('#population').textContent = people.length - count('dead');
-        document.querySelector('#infected').textContent = count('sick');
+        document.querySelector('#infected').textContent = sick;
         document.querySelector('#dead').textContent = count('dead');
+        Sound.drone(people.length ? sick / people.length : 0);
     }
 
     // The ticker along the bottom keeps the latest messages only
@@ -278,7 +290,9 @@
                     const deaths = count('dead');
                     document.querySelector('#data').textContent =
                         `${deaths} or ${(deaths / people.length * 100).toFixed(3)}% of the population died`;
+                    Sound.play('eradicated');
                 }
+                if(ending === '#infopanel4'){ Sound.play('allDead'); }
                 showPanel(ending);
                 return;
             }
@@ -307,12 +321,15 @@
 
     async function takeTurn(person){
         setHighlight(person, 'current');
+        // Each step ticks (Sound keeps the beat): one per neighbour checked, one for the outcome
         if(hasHealthyNeighbor(person)){
             for(const direction of Object.keys(DIRECTIONS)){
+                Sound.play('tick');
                 await sleep(settings.speed);
                 maybeInfect(neighborOf(person, direction));
             }
         }
+        Sound.play('tick');
         await sleep(settings.speed);
         setHighlight(person, '');
         decideOutcome(person);
@@ -363,6 +380,8 @@
     formEl.addEventListener('click', function(e){
         const person = byId.get(e.target.id);
         if(!person){ return; }
+        // the click itself (only clicks: the simulation's own infections don't play it)
+        if(person.state !== 'dead'){ Sound.play('hat', placeOf(person)); }
         if(person.state === 'sick'){
             heal(person);
         } else if(person.state === 'healthy'){
@@ -402,6 +421,8 @@
         pauseBtn.textContent = paused ? 'Play' : 'Pause';
         pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
         stepBtn.disabled = !paused;
+        // the drone fades out while paused; the sound button stays as it is
+        Sound.setPaused(paused);
         if(!paused){ letOneThrough(); }
     });
 
@@ -519,6 +540,7 @@
         settings.death = value('die');
         settings.illnessDuration = value('duration') + 1;
         settings.speed = SPEEDS[value('speed')];
+        Sound.setPace(settings.speed);
         showTransmissionRate();
         setTimeout(initialInfection, 500);
     });
@@ -541,6 +563,7 @@
         settings.death = value('new-die');
         settings.illnessDuration = value('new-duration') + 1;
         settings.speed = SPEEDS[value('new-speed')];
+        Sound.setPace(settings.speed);
         showTransmissionRate();
     });
 
@@ -610,9 +633,23 @@
 
     document.querySelectorAll('.slider').forEach(function(slider){ updateSlider(slider); });
 
+    /***------- Sound ------***/
+
+    // The sound button. Sound starts off: browsers only allow audio after a click anyway.
+    // sound.js does the rest (see sound-lab.html to try the voices).
+    const soundBtn = document.querySelector('#audio-setting');
+    soundBtn.addEventListener('click', function(){
+        const on = Sound.toggle();
+        soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        soundBtn.querySelector('img').src = on ? 'images/volume-up-solid.svg' : 'images/volume-mute-solid.svg';
+        // turned on mid-run: the drone starts at the current share
+        renderStats();
+    });
+
     /***------- Start ------***/
 
     setRunControls(false);
+    Sound.setPace(settings.speed);
     createPopulation();
 
 })();
