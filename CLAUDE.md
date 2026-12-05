@@ -44,7 +44,16 @@ die or stay sick according to the settings.
    it waits there, Step releases one person, Play releases and stops waiting.
 
 After that: grid click and keyboard handlers, Pause/Step buttons, panels, side panel,
-settings forms, and the slider code (unchanged from 2021, see ideas).
+settings forms and sliders.
+
+**Sliders:** every slider is the same markup: `<div class="slider">` holding a
+`.track` (with `.fill.to-1`, `.fill.between` or `.fill.from-2`, and a `.bubble-N` per
+thumb) and one or two `<input type="range">`. `updateSlider()` is the only slider code:
+it keeps two thumbs apart, sets `--pos-1` / `--pos-2` for the CSS, the bubble numbers
+and `aria-valuetext`. `data-show="inverse"` (death: 98 means 2%) and
+`data-unit="intervals" | "speed"` change what is shown. Duration and speed sliders run
+0–5 (`illnessDuration = value + 1`, `speed = SPEEDS[value]`). The ⚙ panel's sliders are
+static HTML; opening it copies `settings` into them.
 - End screens: `#infopanel4` everyone died, `#infopanel3` eradicated, `#infopanel5`
   everyone still alive is sick (shown once).
 - Panels are modal `<dialog>`s opened with `showPanel()` and closed with `hidePanels()`;
@@ -54,20 +63,17 @@ settings forms, and the slider code (unchanged from 2021, see ideas).
   infects or heals. Sliders get `aria-valuetext` from `describeSliderValue()`.
 - The browser pane follows the app's dark theme and darkens this page; test with
   its color scheme set to light.
-- The ⚙ settings panel (`#infopanel7`) changes settings mid-run; its sliders are rebuilt
-  from template functions each time it opens.
+- The ⚙ settings panel (`#infopanel7`) changes settings mid-run.
 
 ## Ideas not done yet
 
 From the December 2026 review, roughly in order:
 
-1. Rebuild the sliders with one reusable function and CSS custom properties (they find
-   their parts by `childNodes` index now).
-2. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
+1. Audio with the Web Audio API: one `AudioContext`, short synthesized tones with
    envelopes, one pentatonic scale, at most one sound per event type per step, optional
    drone tied to the infected share. The sound button is in the HTML with `hidden`:
    remove that and keep `aria-pressed` in step when it works.
-3. Features: a canvas line chart of healthy / infected / recovered / dead per interval
+2. Features: a canvas line chart of healthy / infected / recovered / dead per interval
    (count in `runSimulation()` after each interval), an immunity setting (a
    `recovered` state in the model), settings saved in `localStorage` and the URL,
    recompute the grid on resize, restart without reloading.
@@ -75,6 +81,19 @@ From the December 2026 review, roughly in order:
 ## Change log
 
 Newest first.
+
+### 2026-12-04: Sliders rebuilt
+
+- One markup pattern for all nine sliders, one `updateSlider()` (replacing `leftHandle`,
+  `rightHandle`, `rightHandle2`, `oneHandle`, five template functions and the per-slider
+  handlers) and about half the CSS, positioned with `--pos-1` / `--pos-2`.
+- The range inputs draw their own (styled) thumbs; the drawn thumb `<span>`s are gone,
+  so thumbs and bubbles can't drift out of line. Old `-ms-` rules removed.
+- Two thumbs pushed together at the right end could not be pulled apart (the top one
+  couldn't move further); past halfway the first thumb now sits on top.
+- "Use Defaults" resets the sliders first (it used to start with whatever was moved).
+- Duration and speed sliders run 0–5 instead of 0–100 in steps of 20.
+- The ⚙ panel's sliders are plain HTML, filled from `settings` when it opens.
 
 ### 2026-12-04: Restructured: model, view and an async loop
 
@@ -208,8 +227,21 @@ design courses. Each is real, small and easy to show in the before/after diffs.
   position only for placement.
 - **Hard-coded text goes stale.** The info panel said "10% chance" whatever the setting.
   Text that describes a setting should be filled in from it.
-- **`childNodes` counts whitespace.** The sliders find their parts by `childNodes[11]`;
-  reformatting the HTML breaks them. Compare `children`, classes, or custom properties.
+- **`childNodes` counts whitespace.** The 2021 sliders found their parts by
+  `childNodes[11]`; reformatting the HTML broke them. The rebuild uses classes and
+  `closest()`, so markup can be reformatted freely.
+- **CSS custom properties as the bridge between JS and CSS.** JavaScript sets one number
+  per thumb (`--pos-1`), and the CSS places the fill, bubble and highlight from it with
+  `calc()`. Compare the 2021 code that set `width`, `left` and `right` on five elements by
+  hand for every move.
+- **Let native controls do the work.** The inputs draw their own thumbs, so the drawn
+  ones can't be misaligned; `pointer-events: none` on the input and `auto` on its thumb
+  lets two range inputs share one track.
+- **Make values mean something.** A 0–100 slider in steps of 20 that means 0–5 needs
+  conversions everywhere; a 0–5 slider doesn't. `data-` attributes say how to show the
+  rest (the inverted death rate).
+- **Test the edges.** Dragging both thumbs to the far end found a trap that had been there
+  since 2021: the thumbs couldn't be pulled apart again.
 - **Custom sliders** layered over transparent `<input type="range">` elements: a good
   study of how far you can restyle native controls, and what accessibility you lose.
 - **Accessibility audit material:** clickable `<img>` icons, about 1,000 radio buttons read

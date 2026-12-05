@@ -501,65 +501,47 @@
 
     /***------- Settings forms ------***/
 
-    const infectionLowEnd = document.querySelector('#infection-low-end');
-    const infectionHighEnd = document.querySelector('#infection-high-end');
-    const transmission = document.querySelector('#transmission');
-    const survive = document.querySelector('#survive');
-    const die = document.querySelector('#die');
-    const duration = document.querySelector('#duration');
-    const simSpeed = document.querySelector('#speed');
-    // the settings panel rebuilds its sliders each time it opens, so these are looked up again then
-    let newTransmission, newSurvive, newDie, newDuration, newSimSpeed;
+    const value = function(id){ return parseInt(document.getElementById(id).value); };
+
+    // "Use Defaults" puts every slider back to its default first (the value in the HTML)
+    document.querySelector('#use-defaults').addEventListener('click', function(){
+        document.querySelector('#settings').reset();
+        document.querySelectorAll('#settings .slider').forEach(function(slider){ updateSlider(slider); });
+    });
 
     // First panel: settings for a new run, then the initial infection
     document.querySelector('#settings').addEventListener('submit', function(e){
         e.preventDefault();
-        settings.lowStart = parseInt(infectionLowEnd.value);
-        settings.highStart = parseInt(infectionHighEnd.value);
-        settings.transmission = parseInt(transmission.value);
-        settings.survival = parseInt(survive.value);
-        settings.death = parseInt(die.value);
-        settings.illnessDuration = parseInt(duration.value) / 20 + 1;
-        settings.speed = SPEEDS[parseInt(simSpeed.value) / 20];
+        settings.lowStart = value('infection-low-end');
+        settings.highStart = value('infection-high-end');
+        settings.transmission = value('transmission');
+        settings.survival = value('survive');
+        settings.death = value('die');
+        settings.illnessDuration = value('duration') + 1;
+        settings.speed = SPEEDS[value('speed')];
         showTransmissionRate();
         setTimeout(initialInfection, 500);
     });
 
-    // The ⚙ panel: change settings during a run
+    // The ⚙ panel: change settings during a run. Its sliders start at the current settings.
     document.querySelector('#cog').addEventListener('click', function(){
-        document.querySelector('#new-transmission-rate').innerHTML = newTransmissionRateGuts();
-        document.querySelector('#new-healthy-death').innerHTML = newHealthDeathRatesGuts();
-        document.querySelector('#new-illness-duration').innerHTML = newIllnessDurationGuts();
-        document.querySelector('#new-simulation-speed').innerHTML = newSpeedGuts();
-
-        newTransmission = document.querySelector('#new-transmission');
-        newSurvive = document.querySelector('#new-survive');
-        newDie = document.querySelector('#new-die');
-        newDuration = document.querySelector('#new-duration');
-        newSimSpeed = document.querySelector('#new-speed');
-
+        document.getElementById('new-transmission').value = settings.transmission;
+        document.getElementById('new-survive').value = settings.survival;
+        document.getElementById('new-die').value = settings.death;
+        document.getElementById('new-duration').value = settings.illnessDuration - 1;
+        document.getElementById('new-speed').value = Math.max(0, SPEEDS.indexOf(settings.speed));
+        document.querySelectorAll('#update-settings .slider').forEach(function(slider){ updateSlider(slider); });
         showPanel('#infopanel7');
-        document.querySelectorAll('#infopanel7 input[type="range"]').forEach(describeSliderValue);
-        newTransmission.addEventListener('input', handleNewTransmissionForm, true );
-        newSurvive.addEventListener('input', handleNewSurviveForm, true );
-        newDie.addEventListener('input', handleNewDieForm, true );
-        newDuration.addEventListener('input', handleNewDurationForm, true );
-        newSimSpeed.addEventListener('input', handleNewSimSpeedForm, true );
     });
 
     document.querySelector('#update-settings').addEventListener('submit', function(e){
         e.preventDefault();
-        settings.transmission = parseInt(newTransmission.value);
-        settings.survival = parseInt(newSurvive.value);
-        settings.death = parseInt(newDie.value);
-        settings.illnessDuration = parseInt(newDuration.value) / 20 + 1;
-        settings.speed = SPEEDS[parseInt(newSimSpeed.value) / 20];
+        settings.transmission = value('new-transmission');
+        settings.survival = value('new-survive');
+        settings.death = value('new-die');
+        settings.illnessDuration = value('new-duration') + 1;
+        settings.speed = SPEEDS[value('new-speed')];
         showTransmissionRate();
-        newTransmission.removeEventListener('input', handleNewTransmissionForm, true );
-        newSurvive.removeEventListener('input', handleNewSurviveForm, true );
-        newDie.removeEventListener('input', handleNewDieForm, true );
-        newDuration.removeEventListener('input', handleNewDurationForm, true );
-        newSimSpeed.removeEventListener('input', handleNewSimSpeedForm, true );
     });
 
     // keeps the info panel's transmission percentage in step with the settings
@@ -570,185 +552,63 @@
     }
 
     /***------- Settings sliders ------***/
-    // Each slider is a styled track drawn over invisible <input type="range"> elements.
-    // These functions move the drawn parts to match the inputs.
+    // Each .slider has one or two <input type="range"> over a drawn track (see styles.css).
+    // updateSlider() keeps two thumbs in order, then sets --pos-1 / --pos-2 for the CSS,
+    // the bubble numbers and what screen readers say. One function for every slider.
 
-    function handleNewTransmissionForm(e){
-        oneHandle(e.target, 1);
+    // The number a slider stands for: the death slider counts from the right (98 = 2%)
+    function sliderNumber(input){
+        const number = parseInt(input.value);
+        return input.dataset.show === 'inverse' ? 100 - number : number;
     }
 
-    function handleNewSurviveForm(){
-        leftHandle.call(this);
-    }
-
-    function handleNewDieForm(){
-        rightHandle2.call(this);
-    }
-
-    function handleNewDurationForm(e){
-        oneHandle(e.target, 20);
-    }
-
-    function handleNewSimSpeedForm(e){
-        oneHandle(e.target, 20);
-    }
-
-    infectionLowEnd.oninput = leftHandle;
-    infectionHighEnd.addEventListener('input', function(e){
-        rightHandle(e.target, 'addative');
-    });
-    transmission.addEventListener('input', function(e){
-        oneHandle(e.target, 1);
-    });
-    survive.oninput = leftHandle;
-    die.addEventListener('input', function(e){
-        rightHandle(e.target, 'subtractive');
-    });
-    duration.addEventListener('input', function(e){
-        oneHandle(e.target, 20);
-    });
-    simSpeed.addEventListener('input', function(e){
-        oneHandle(e.target, 20);
-    });
-
-    function leftHandle(){
-        this.value=Math.min(this.value,this.parentNode.childNodes[5].value-1);
-        var value=(100/(parseInt(this.max)-parseInt(this.min)))*parseInt(this.value)-(100/(parseInt(this.max)-parseInt(this.min)))*parseInt(this.min);
-        var children = this.parentNode.childNodes[1].childNodes;
-        children[1].style.width=value+'%';
-        children[5].style.left=value+'%';
-        children[7].style.left=value+'%';
-        children[11].style.left=value+'%';
-        children[11].childNodes[1].innerHTML=this.value;
-    }
-
-    function rightHandle(input, mode){
-        input.value=Math.max(input.value,input.parentNode.childNodes[3].value-(-1));
-        var value=(100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.value)-(100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.min);
-        var inverse = 100 - parseInt(input.value);
-        var children = input.parentNode.childNodes[1].childNodes;
-        children[3].style.width=(100-value)+'%';
-        children[5].style.right=(100-value)+'%';
-        children[9].style.left=value+'%';
-        children[13].style.left=value+'%';
-        if( mode == 'subtractive'){
-            children[13].childNodes[1].innerHTML=inverse;
+    // The same number in words, for screen readers
+    function sliderText(input){
+        const number = sliderNumber(input);
+        if(input.dataset.unit === 'intervals'){
+            return number + (number === 1 ? ' interval' : ' intervals');
         }
-        else {
-            children[13].childNodes[1].innerHTML=input.value;
+        if(input.dataset.unit === 'speed'){
+            return number + ' of 5';
+        }
+        return number + '%';
+    }
+
+    function updateSlider(slider, movedInput){
+        const inputs = slider.querySelectorAll('input[type="range"]');
+        // two thumbs can't meet or cross: push back the one being moved
+        if(inputs.length === 2 && parseInt(inputs[0].value) >= parseInt(inputs[1].value)){
+            if(movedInput === inputs[0]){
+                inputs[0].value = parseInt(inputs[1].value) - 1;
+            } else {
+                inputs[1].value = parseInt(inputs[0].value) + 1;
+            }
+        }
+        inputs.forEach(function(input, i){
+            const min = parseInt(input.min);
+            const max = parseInt(input.max);
+            const position = (parseInt(input.value) - min) / (max - min) * 100;
+            slider.style.setProperty(`--pos-${i + 1}`, position + '%');
+            slider.querySelector(`.bubble-${i + 1}`).textContent = sliderNumber(input);
+            input.setAttribute('aria-valuetext', sliderText(input));
+        });
+        // Where two thumbs touch, the second sits on top. Past halfway, put the first on top
+        // instead, so thumbs pushed together at the right end can still be pulled apart.
+        if(inputs.length === 2){
+            const min = parseInt(inputs[0].min);
+            const max = parseInt(inputs[0].max);
+            slider.classList.toggle('first-on-top', (parseInt(inputs[0].value) - min) / (max - min) > 0.5);
         }
     }
 
-    function rightHandle2(){
-        this.value=Math.max(this.value,this.parentNode.childNodes[3].value-(-1));
-        var value=(100/(parseInt(this.max)-parseInt(this.min)))*parseInt(this.value)-(100/(parseInt(this.max)-parseInt(this.min)))*parseInt(this.min);
-        var inverse = 100 - parseInt(this.value);
-        var children = this.parentNode.childNodes[1].childNodes;
-        children[3].style.width=(100-value)+'%';
-        children[5].style.right=(100-value)+'%';
-        children[9].style.left=value+'%';
-        children[13].style.left=value+'%';
-        children[13].childNodes[1].innerHTML=inverse;
-    }
-
-    function oneHandle(input, scale){
-        input.value = Math.min(input.value,input.parentNode.childNodes[3].value);
-        var value = (100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.value)-(100/(parseInt(input.max)-parseInt(input.min)))*parseInt(input.min);
-        // show the setting itself, not the thumb's position (they differ when min isn't 0)
-        var scaledValue = Math.round(input.value/scale);
-        var children = input.parentNode.childNodes[1].childNodes;
-        children[1].style.width=value+'%';
-        children[3].style.width=(100-value)+'%';
-        children[5].style.left=value+'%';
-        children[7].style.left=value+'%';
-        children[7].childNodes[1].innerHTML = scaledValue;
-    }
-
-    // Screen readers announce a slider's raw value. Where that isn't what it means
-    // (death 98 = 2%, duration 40 = 2 intervals, speed 80 = 4 of 5), say what it means.
-    function describeSliderValue(input){
-        const value = parseInt(input.value);
-        let text = value + '%';
-        if(input.id === 'die' || input.id === 'new-die'){
-            text = (100 - value) + '%';
-        }
-        else if(input.id === 'duration' || input.id === 'new-duration'){
-            text = (value / 20) + ' intervals';
-        }
-        else if(input.id === 'speed' || input.id === 'new-speed'){
-            text = (value / 20) + ' of 5';
-        }
-        input.setAttribute('aria-valuetext', text);
-    }
-
-    document.querySelectorAll('input[type="range"]').forEach(describeSliderValue);
     document.addEventListener('input', function(e){
-        if(e.target.type === 'range'){
-            describeSliderValue(e.target);
+        const slider = e.target.closest('.slider');
+        if(slider){
+            updateSlider(slider, e.target);
         }
     });
 
-    /***------- Settings panel templates ------***/
-
-    function newTransmissionRateGuts(){
-        return `
-        <div>
-            <div fill-left style="width:${settings.transmission}%;"></div>
-            <div inverse-right style="width:${100-settings.transmission}%;"></div>
-            <span thumb style="left:${settings.transmission}%;"></span>
-            <div sign style="left:${settings.transmission}%;">
-                <span class="value">${settings.transmission}</span>
-            </div>
-        </div>
-        <input type="range" value="${settings.transmission}" max="95" min="1" step="1" id="new-transmission" aria-label="Transmission rate, percent"> `;
-    }
-
-    function newHealthDeathRatesGuts(){
-        return `
-        <div>
-            <div fill-left style="width:${settings.survival}%;"></div>
-            <div fill-right style="width:${100-settings.death}%;"></div>
-            <div middle style="left:${settings.survival}%;right:${100-settings.death}%;"></div>
-            <span thumb style="left:${settings.survival}%;"></span>
-            <span thumb style="left:${settings.death}%"></span>
-            <div sign style="left:${settings.survival}%;">
-                <span class="value">${settings.survival}</span>
-            </div>
-            <div sign style="left:${settings.death}%;">
-                <span class="value">${100-settings.death}</span>
-            </div>
-        </div>
-        <input type="range" value="${settings.survival}" max="100" min="1" step="1" id="new-survive" aria-label="Chance of recovering, percent">
-        <input type="range" value="${settings.death}" max="100" min="1" step="1" id="new-die" aria-label="Chance of dying">`;
-    }
-
-    function newIllnessDurationGuts(){
-        const illnessFormValue = (settings.illnessDuration - 1) * 20;
-        return `
-        <div>
-            <div fill-left style="width:${illnessFormValue}%;"></div>
-            <div inverse-right style="width:${100-illnessFormValue}%;"></div>
-            <span thumb style="left:${illnessFormValue}%;"></span>
-            <div sign style="left:${illnessFormValue}%;">
-                <span class="value">${settings.illnessDuration-1}</span>
-            </div>
-        </div>
-        <input type="range" value="${illnessFormValue}" max="100" min="0" step="20" id="new-duration" aria-label="Minimum illness duration">`;
-    }
-
-    function newSpeedGuts(){
-        const speedVal = Math.max(0, SPEEDS.indexOf(settings.speed)) * 20;
-        return `
-        <div>
-            <div fill-left style="width:${speedVal}%;"></div>
-            <div inverse-right style="width:${100-speedVal}%;"></div>
-            <span thumb style="left:${speedVal}%;"></span>
-            <div sign style="left:${speedVal}%;">
-                <span class="value">${speedVal/20}</span>
-            </div>
-        </div>
-        <input type="range" value="${speedVal}" max="100" min="0" step="20" id="new-speed" aria-label="Simulation speed">`;
-    }
+    document.querySelectorAll('.slider').forEach(function(slider){ updateSlider(slider); });
 
     /***------- Start ------***/
 

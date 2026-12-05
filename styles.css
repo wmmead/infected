@@ -416,224 +416,170 @@ footer div{
     to { opacity: 0; }
 }
   
-  /* Rounded sliders */
-  .slider.round {
-    border-radius: 34px;
-  }
-  
-  .slider.round:before {
-    border-radius: 50%;
-  }
+/**** ------ Settings sliders ----- ****/
+/* Each .slider is a drawn track behind one or two <input type="range">. script.js sets
+   --pos-1 and --pos-2 (how far along each thumb is, 0% to 100%) and everything drawn is
+   placed from them. The inputs draw their own thumbs, so the thumbs always line up. */
 
-[slider] {
+.slider {
+    --thumb: 28px;
+    --pos-1: 0%;
+    --pos-2: 100%;
     position: relative;
     height: 14px;
-    border-radius: 10px;
-    text-align: left;
     margin: 45px 0 80px 0;
-  }
-  
-[slider] > div {
+}
+
+/* The track runs between the thumb centres at each end, so a percentage of its width
+   matches the thumb's position. Its grey groove reaches out under the thumbs. */
+.slider .track {
     position: absolute;
-    left: 13px;
-    right: 15px;
-    height: 14px;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--thumb) / 2);
+    right: calc(var(--thumb) / 2);
 }
-  
-[slider] > div > [inverse-left] {
-    position: absolute;
-    left: 0;
-    height: 14px;
-    border-radius: 10px;
-    background-color: #CCC;
-    margin: 0 7px;
-  }
-  
-[slider] > div > [inverse-right] {
-    position: absolute;
-    right: 0;
-    height: 14px;
-    border-radius: 10px;
-    background-color: #CCC;
-    margin: 0 7px;
-  }
-  
-[slider] > div > [fill-left] {
-    position: absolute;
-    left: 0;
-    height: 14px;
-    border-radius: 10px;
-    background-image: linear-gradient( 45.2deg, rgba(173,252,234,1) 26.8%, rgba(192,229,246,1) 64% );
-    margin: 0 7px;
-}
-  
-[slider] > div > [fill-right] {
-    position: absolute;
-    right: 0;
-    height: 14px;
-    border-radius: 10px;
-    background-image: linear-gradient( 45.2deg, rgba(192,229,246,1) 26.8%, rgba(173,252,234,1) 64% );
-    margin: 0 7px;
-  }
-  
-[slider] > div > [range] {
-    position: absolute;
-    left: 0;
-    height: 14px;
-    border-radius: 14px;
-    background-image: linear-gradient( 45.2deg, rgba(173,252,234,1) 26.8%, rgba(192,229,246,1) 64% );
-  }
-  
-[slider] > div > [middle] {
-    position: absolute;
-    left: 0;
-    height: 14px;
-    border-radius: 14px;
-    background-color: #CCC;
-  }
-  
-[slider] > div > [thumb] {
-    position: absolute;
-    top: -7px;
-    z-index: 2;
-    height: 28px;
-    width: 28px;
-    text-align: left;
-    margin-left: -11px;
-    cursor: pointer;
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
-    background-color: #FFF;
-    border-radius: 50%;
-    outline: none;
-  }
-  
-[slider] > input[type=range] {
-    position: absolute;
-    pointer-events: none;
-    -webkit-appearance: none;
-    z-index: 3;
-    height: 14px;
-    top: -2px;
-    width: 100%;
-    -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=0)";
-    filter: alpha(opacity=0);
-    -moz-opacity: 0;
-    -khtml-opacity: 0;
-    opacity: 0;
-  }
-  
-div[slider] > input[type=range]::-ms-track {
-    -webkit-appearance: none;
-    background: transparent;
-    color: transparent;
-}
-  
-div[slider] > input[type=range]::-moz-range-track {
-    -moz-appearance: none;
-    background: transparent;
-    color: transparent;
-}
-  
-div[slider] > input[type=range]:focus::-webkit-slider-runnable-track {
-    background: transparent;
-    border: transparent;
-}
-  
-div[slider] > input[type=range]:focus {
-    outline: none;
-}
-  
-div[slider] > input[type=range]::-ms-thumb {
-    pointer-events: all;
-    width: 28px;
-    height: 28px;
-    border-radius: 0px;
-    border: 0 none;
-    background: red;
-}
-  
-div[slider] > input[type=range]::-moz-range-thumb {
-    pointer-events: all;
-    width: 28px;
-    height: 28px;
-    border-radius: 0px;
-    border: 0 none;
-    background: red;
-}
-  
-div[slider] > input[type=range]::-webkit-slider-thumb {
-    pointer-events: all;
-    width: 28px;
-    height: 28px;
-    border-radius: 0px;
-    border: 0 none;
-    background: red;
-    -webkit-appearance: none;
-}
-  
-div[slider] > input[type=range]::-ms-fill-lower {
-    background: transparent;
-    border: 0 none;
-}
-  
-div[slider] > input[type=range]::-ms-fill-upper {
-    background: transparent;
-    border: 0 none;
-}
-  
-div[slider] > input[type=range]::-ms-tooltip {
-    display: none;
-}
-  
-[slider] > div > [sign] {
-    opacity: 0;
-    position: absolute;
-    margin-left: -11px;
-    top: -39px;
-    z-index:3;
-    background-color: #2f6b86; /* was 3.3:1 with white */
-    color: #fff;
-    width: 28px;
-    height: 28px;
-    border-radius: 28px;
-    -webkit-border-radius: 28px;
-    align-items: center;
-    -webkit-justify-content: center;
-    justify-content: center;
-    text-align: center;
-}
-  
-[slider] > div > [sign]:after {
-    position: absolute;
+
+.slider .track::before {
     content: '';
-    left: 0;
-    border-radius: 16px;
-    top: 19px;
-    border-left: 14px solid transparent;
-    border-right: 14px solid transparent;
-    border-top-width: 16px;
-    border-top-style: solid;
-    border-top-color: #2f6b86;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--thumb) / -2);
+    right: calc(var(--thumb) / -2);
+    border-radius: 10px;
+    background-color: #ccc;
 }
-  
-[slider] > div > [sign] > span {
+
+.slider .fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 10px;
+    background-image: linear-gradient( 45.2deg, rgba(173,252,234,1) 26.8%, rgba(192,229,246,1) 64% );
+}
+
+/* from the start to thumb 1 */
+.slider .fill.to-1 {
+    left: calc(var(--thumb) / -2);
+    width: calc(var(--pos-1) + var(--thumb) / 2);
+}
+
+/* between the two thumbs */
+.slider .fill.between {
+    left: var(--pos-1);
+    right: calc(100% - var(--pos-2));
+}
+
+/* from thumb 2 to the end */
+.slider .fill.from-2 {
+    left: var(--pos-2);
+    right: calc(var(--thumb) / -2);
+    background-image: linear-gradient( 45.2deg, rgba(192,229,246,1) 26.8%, rgba(173,252,234,1) 64% );
+}
+
+/* the value bubble above each thumb, shown on hover and keyboard focus */
+.slider .bubble {
+    position: absolute;
+    top: -39px;
+    left: var(--pos-1);
+    z-index: 4;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-left: calc(var(--thumb) / -2);
+    border-radius: 50%;
+    background-color: #2f6b86; /* 5.9:1 with white */
+    color: #fff;
     font-size: 12px;
     font-weight: 700;
-    line-height: 28px;
+    line-height: var(--thumb);
+    text-align: center;
+    opacity: 0;
 }
-  
-[slider]:hover > div > [sign],
-[slider]:focus-within > div > [sign] {
+
+.slider .bubble-2 { left: var(--pos-2); }
+
+.slider .bubble::after {
+    content: '';
+    position: absolute;
+    top: 19px;
+    left: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 16px solid #2f6b86;
+    border-radius: 16px;
+    z-index: -1;
+}
+
+.slider:hover .bubble,
+.slider:focus-within .bubble {
     opacity: 1;
 }
 
-[slider]:has(> input:first-of-type:focus-visible) > div > [thumb]:first-of-type,
-[slider]:has(> input:last-of-type:focus-visible) > div > [thumb]:last-of-type {
-    outline: 3px solid #1F0322;
-    outline-offset: 2px;
+/* The inputs lie on top with a see-through track. They ignore clicks except on their
+   thumbs, so the two thumbs of a range slider can both be dragged. */
+.slider input[type=range] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: 100%;
+    height: 14px;
+    margin: 0;
+    background: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    pointer-events: none;
 }
 
+/* set by script.js when the first thumb is past halfway (see updateSlider) */
+.slider.first-on-top input[type=range]:first-of-type { z-index: 3; }
 
+.slider input[type=range]:focus { outline: none; }
+
+.slider input[type=range]::-webkit-slider-runnable-track {
+    height: 14px;
+    background: transparent;
+    border: 0;
+}
+
+.slider input[type=range]::-moz-range-track {
+    background: transparent;
+    border: 0;
+}
+
+.slider input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    pointer-events: auto;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: -7px; /* centre the 28px thumb on the 14px track */
+    border: 0;
+    border-radius: 50%;
+    background-color: #fff;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+.slider input[type=range]::-moz-range-thumb {
+    pointer-events: auto;
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 50%;
+    background-color: #fff;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+/* keyboard focus: a dark ring around the thumb */
+.slider input[type=range]:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px #1F0322;
+}
+
+.slider input[type=range]:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 6px #1F0322;
+}
 
 @media only screen and (min-width: 768px) {
     main nav { display: none; }

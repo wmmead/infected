@@ -68,42 +68,30 @@
                                 <h3>Reasonable Defaults</h3>
                                 <p>If you haven't tried this simulation before, you might just use the default settings and click the &ldquo;Use Defaults&rdquo; button below. Otherwise feel free to play with the settings!</p>
 
-                                <button type="submit" class="continue">Use Defaults</button>
+                                <button type="submit" class="continue" id="use-defaults">Use Defaults</button>
                                 </header>
                                 <h3>Initially Sick</h3>
                                 <p>You can set the potential range for the initial infection. The default is 1% at the low end and 10% at the high end. A random percentage between the two values you choose will be set.</p>
-                                <div slider id="initial-disease">
-                                    <div>
-                                        <div inverse-left style="width:0%;"></div>
-                                        <div inverse-right style="width:90%;"></div>
-                                        <div range style="left:0%;right:90%;"></div>
-                                        <span thumb style="left:0%;"></span>
-                                        <span thumb style="left:10%;"></span>
-                                        <div sign style="left:0%;">
-                                            <span class="value">1</span>
-                                        </div>
-                                        <div sign style="left:10%;">
-                                            <span class="value">10</span>
-                                        </div>
+                                <div class="slider" id="initial-disease">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill between"></div>
+                                        <span class="bubble bubble-1"></span>
+                                        <span class="bubble bubble-2"></span>
                                     </div>
-                                    <input type="range" value="1" max="95" min="1" step="1" id="infection-low-end" aria-label="Lowest share initially sick, percent">
-                                    <input type="range" value="10" max="95" min="1" step="1" id="infection-high-end" aria-label="Highest share initially sick, percent">
+                                    <input type="range" id="infection-low-end" value="1" min="1" max="95" step="1" aria-label="Lowest share initially sick, percent">
+                                    <input type="range" id="infection-high-end" value="10" min="1" max="95" step="1" aria-label="Highest share initially sick, percent">
                                 </div>     
                             </section>
                 
                             <section>
                                 <h3>Transmission Rate</h3>
                                 <p>What are the chances that an infected member will infect its neighbors? A higher number means more individuals will get infected. The default is 10%.</p>
-                                <div slider id="transmission-rate">
-                                    <div>
-                                        <div fill-left style="width:10%;"></div>
-                                        <div inverse-right style="width:90%;"></div>
-                                        <span thumb style="left:10%;"></span>
-                                        <div sign style="left:10%;">
-                                            <span class="value">10</span>
-                                        </div>
+                                <div class="slider" id="transmission-rate">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <span class="bubble bubble-1"></span>
                                     </div>
-                                    <input type="range" value="10" max="95" min="1" step="1" id="transmission" aria-label="Transmission rate, percent">
+                                    <input type="range" id="transmission" value="10" min="1" max="95" step="1" aria-label="Transmission rate, percent">
                                 </div>     
                             </section>
                 
@@ -111,54 +99,39 @@
                                 <h3>Survival / Death Rate</h3>
                                 <p>After an individual has become infected and is sick for two intervals, that member of the community has a chance of becoming healthy again, or of dying. The control on the left will set the percentage chance that each sick individual will become healthy again. The control on the right sets the percentage chance that each sick individual will die.</p> 
                                 <p>Depending on chances, the individual can become healthy, die or just stay sick for another interval. The defaults are set so that there is a 10% chance that each sick individual will become healthy again, and a 2% chance each individual will die, otherwise they stay sick.</p>
-                                <div slider id="healthy-death">
-                                    <div>
-                                        <div fill-left style="width:10%;"></div>
-                                        <div fill-right style="width:2%;"></div>
-                                        <div middle style="left:10%;right:2%;"></div>
-                                        <span thumb style="left:10%;"></span>
-                                        <span thumb style="left:98%;"></span>
-                                        <div sign style="left:10%;">
-                                            <span class="value">10</span>
-                                        </div>
-                                        <div sign style="left:98%;">
-                                            <span class="value">2</span>
-                                        </div>
+                                <div class="slider" id="healthy-death">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <div class="fill from-2"></div>
+                                        <span class="bubble bubble-1"></span>
+                                        <span class="bubble bubble-2"></span>
                                     </div>
-                                    <input type="range" value="10" max="100" min="1" step="1" id="survive" aria-label="Chance of recovering, percent">
-                                    <input type="range" value="98" max="100" min="1" step="1" id="die" aria-label="Chance of dying">
+                                    <input type="range" id="survive" value="10" min="1" max="100" step="1" aria-label="Chance of recovering, percent">
+                                    <input type="range" id="die" value="98" min="1" max="100" step="1" aria-label="Chance of dying" data-show="inverse">
                                 </div>     
                             </section>
                             
                             <section>
                                 <h3>Minimum Illness Duration</h3>
                                 <p>How long will sick individuals remain sick, at a minimum, once they become sick? The default is two intervals. On the third interval sick individuals have a chance of recovering from the illness or dying.</p>
-                                <div slider id="illness-duration">
-                                    <div>
-                                        <div fill-left style="width:40%;"></div>
-                                        <div inverse-right style="width:60%;"></div>
-                                        <span thumb style="left:40%;"></span>
-                                        <div sign style="left:40%;">
-                                            <span class="value">2</span>
-                                        </div>
+                                <div class="slider" id="illness-duration">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <span class="bubble bubble-1"></span>
                                     </div>
-                                    <input type="range" value="40" max="100" min="0" step="20" id="duration" aria-label="Minimum illness duration">
+                                    <input type="range" id="duration" value="2" min="0" max="5" step="1" aria-label="Minimum illness duration" data-unit="intervals">
                                 </div>     
                             </section>
 
                             <section>
                                 <h3>Simulation Speed</h3>
                                 <p>This sets how quickly the simulation runs. Lower settings will run slower, higher settings will run faster.</p>
-                                <div slider id="simulation-speed">
-                                    <div>
-                                        <div fill-left style="width:80%;"></div>
-                                        <div inverse-right style="width:20%;"></div>
-                                        <span thumb style="left:80%;"></span>
-                                        <div sign style="left:80%;">
-                                            <span class="value">4</span>
-                                        </div>
+                                <div class="slider" id="simulation-speed">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <span class="bubble bubble-1"></span>
                                     </div>
-                                    <input type="range" value="80" max="100" min="0" step="20" id="speed" aria-label="Simulation speed">
+                                    <input type="range" id="speed" value="4" min="0" max="5" step="1" aria-label="Simulation speed" data-unit="speed">
                                 </div>     
                             </section>
                             <button type="submit" class="continue">Change Settings</button>
@@ -284,63 +257,44 @@
                                 </header>
 
                                 <h3>Transmission Rate</h3>
-                                <div slider id="new-transmission-rate">
-                                    <div>
-                                        <div fill-left style="width:10%;"></div>
-                                        <div inverse-right style="width:90%;"></div>
-                                        <span thumb style="left:10%;"></span>
-                                        <div sign style="left:10%;">
-                                            <span class="value">10</span>
-                                        </div>
+                                <div class="slider" id="new-transmission-rate">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <span class="bubble bubble-1"></span>
                                     </div>
-                                    <input type="range" value="10" max="95" min="1" step="1" id="new-transmission" aria-label="Transmission rate, percent">
+                                    <input type="range" id="new-transmission" value="10" min="1" max="95" step="1" aria-label="Transmission rate, percent">
                                 </div>     
 
                                 <h3>Survival / Death Rate</h3>
-                                <div slider id="new-healthy-death">
-                                    <div>
-                                        <div fill-left style="width:10%;"></div>
-                                        <div fill-right style="width:2%;"></div>
-                                        <div middle style="left:10%;right:2%;"></div>
-                                        <span thumb style="left:10%;"></span>
-                                        <span thumb style="left:98%;"></span>
-                                        <div sign style="left:10%;">
-                                            <span class="value">10</span>
-                                        </div>
-                                        <div sign style="left:98%;">
-                                            <span class="value">2</span>
-                                        </div>
+                                <div class="slider" id="new-healthy-death">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <div class="fill from-2"></div>
+                                        <span class="bubble bubble-1"></span>
+                                        <span class="bubble bubble-2"></span>
                                     </div>
-                                    <input type="range" value="10" max="100" min="1" step="1" id="new-survive" aria-label="Chance of recovering, percent">
-                                    <input type="range" value="98" max="100" min="1" step="1" id="new-die" aria-label="Chance of dying">
+                                    <input type="range" id="new-survive" value="10" min="1" max="100" step="1" aria-label="Chance of recovering, percent">
+                                    <input type="range" id="new-die" value="98" min="1" max="100" step="1" aria-label="Chance of dying" data-show="inverse">
                                 </div>     
 
                                 <h3>Minimum Illness Duration</h3>
-                                <div slider id="new-illness-duration">
-                                    <div>
-                                        <div fill-left style="width:40%;"></div>
-                                        <div inverse-right style="width:60%;"></div>
-                                        <span thumb style="left:40%;"></span>
-                                        <div sign style="left:40%;">
-                                            <span class="value">2</span>
-                                        </div>
+                                <div class="slider" id="new-illness-duration">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <span class="bubble bubble-1"></span>
                                     </div>
-                                    <input type="range" value="40" max="100" min="0" step="20" id="new-duration" aria-label="Minimum illness duration">
+                                    <input type="range" id="new-duration" value="2" min="0" max="5" step="1" aria-label="Minimum illness duration" data-unit="intervals">
                                 </div>     
                             </section>
 
                             <section>
                                 <h3>Simulation Speed</h3>
-                                <div slider id="new-simulation-speed">
-                                    <div>
-                                        <div fill-left style="width:80%;"></div>
-                                        <div inverse-right style="width:20%;"></div>
-                                        <span thumb style="left:80%;"></span>
-                                        <div sign style="left:80%;">
-                                            <span class="value">4</span>
-                                        </div>
+                                <div class="slider" id="new-simulation-speed">
+                                    <div class="track" aria-hidden="true">
+                                        <div class="fill to-1"></div>
+                                        <span class="bubble bubble-1"></span>
                                     </div>
-                                    <input type="range" value="80" max="100" min="0" step="20" id="new-speed" aria-label="Simulation speed">
+                                    <input type="range" id="new-speed" value="4" min="0" max="5" step="1" aria-label="Simulation speed" data-unit="speed">
                                 </div>     
                             </section>
                             <button type="submit" class="continue">Update the Settings</button>
